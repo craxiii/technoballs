@@ -1,0 +1,122 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="Windows\Controls\AdminFeatures\RosterPlanning - Copy.xaml.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Remove="Assets\adminicon.png" />
+    <None Remove="Assets\adminicon2.png" />
+    <None Remove="Assets\bg.png" />
+    <None Remove="Assets\checkmark.png" />
+    <None Remove="Assets\double arrow.png" />
+    <None Remove="Assets\eye-off.png" />
+    <None Remove="Assets\eye.png" />
+    <None Remove="Assets\ggsans-Bold.ttf" />
+    <None Remove="Assets\ggsans-Semibold.ttf" />
+    <None Remove="Assets\help.png" />
+    <None Remove="Assets\logo.png" />
+    <None Remove="Assets\logout.png" />
+    <None Remove="Assets\logowithtext.png" />
+    <None Remove="Assets\refresh.png" />
+    <None Remove="Assets\settings.png" />
+    <None Remove="Assets\usersettings.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\adminicon.png" />
+    <Resource Include="Assets\adminicon2.png" />
+    <Resource Include="Assets\ggsans-Bold.ttf" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\bg.png" />
+    <Resource Include="Assets\checkmark.png" />
+    <Resource Include="Assets\double arrow.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\eye-off.png" />
+    <Resource Include="Assets\eye.png" />
+    <Resource Include="Assets\ggsans-Semibold.ttf" />
+    <Resource Include="Assets\help.png" />
+    <Resource Include="Assets\logo.png">
+      <CopyToOutputDirectory>Never</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Assets\logout.png" />
+    <Resource Include="Assets\logowithtext.png" />
+    <Resource Include="Assets\refresh.png" />
+    <Resource Include="Assets\settings.png" />
+    <Resource Include="Assets\usersettings.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Google.Apis.Drive.v3" Version="1.78.0.4313" />
+    <PackageReference Include="Google.Apis.Sheets.v4" Version="1.77.0.4309" />
+    <PackageReference Include="Npgsql" Version="10.0.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Update="MainWindow.xaml.cs">
+      <Generator>MSBuild:Compile</Generator>
+    </Compile>
+    <Compile Update="Properties\Settings.Designer.cs">
+      <DesignTimeSharedInput>True</DesignTimeSharedInput>
+      <AutoGen>True</AutoGen>
+      <DependentUpon>Settings.settings</DependentUpon>
+    </Compile>
+    <Compile Update="Windows\Controls\LogOutConfirmation.xaml.cs">
+      <Generator>MSBuild:Compile</Generator>
+    </Compile>
+    <Compile Update="Windows\LogInWindow.xaml.cs">
+      <Generator>MSBuild:Compile</Generator>
+    </Compile>
+    <Compile Update="Windows\Views\GuestWindow.xaml.cs">
+      <Generator>MSBuild:Compile</Generator>
+    </Compile>
+    <Compile Update="Windows\Views\AdminWindow.xaml.cs">
+      <Generator>MSBuild:Compile</Generator>
+    </Compile>
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="Properties\Settings.settings">
+      <Generator>SettingsSingleFileGenerator</Generator>
+      <LastGenOutput>Settings.Designer.cs</LastGenOutput>
+    </None>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Page Update="MainWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Update="Windows\Controls\AdminFeatures\ExportData.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Update="Windows\Controls\AdminFeatures\Personnel.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Update="Windows\Controls\LogOutConfirmation.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Update="Windows\Views\AdminWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Update="Windows\Views\GuestWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Update="Windows\LogInWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+  </ItemGroup>
+
+</Project>

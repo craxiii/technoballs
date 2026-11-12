@@ -1,0 +1,10 @@
+﻿<Window x:Class="Techno.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Techno Application" 
+        Height="850" 
+        Width="1600" 
+        ResizeMode="CanMinimize"
+        WindowStartupLocation="CenterScreen">
+    <ContentControl x:Name="MainContentContainer" />
+</Window>

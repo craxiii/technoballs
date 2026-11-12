@@ -1,0 +1,25 @@
+﻿<Application x:Class="Techno.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             StartupUri="MainWindow.xaml">
+
+    <Application.Resources>
+        <!-- 1. Font Resource -->
+        <FontFamily x:Key="DiscordFont">pack://application:,,,/Assets/#gg sans</FontFamily>
+
+        <!-- 2. Apply to Controls -->
+        <Style TargetType="{x:Type Control}">
+            <Setter Property="FontFamily" Value="{StaticResource DiscordFont}"/>
+        </Style>
+
+        <!-- 3. Apply to TextBlocks -->
+        <Style TargetType="{x:Type TextBlock}">
+            <Setter Property="FontFamily" Value="{StaticResource DiscordFont}"/>
+        </Style>
+
+        <!-- 4. Apply to ContentControls & UserControls -->
+        <Style TargetType="{x:Type ContentControl}">
+            <Setter Property="FontFamily" Value="{StaticResource DiscordFont}"/>
+        </Style>
+    </Application.Resources>
+</Application>

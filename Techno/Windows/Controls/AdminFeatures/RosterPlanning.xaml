@@ -1,0 +1,743 @@
+﻿<UserControl x:Class="Techno.Windows.Controls.AdminFeatures.RosterPlanning"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             mc:Ignorable="d" 
+             Background="Transparent" 
+             d:DesignHeight="950" 
+             d:DesignWidth="1200">
+
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+
+        <Style TargetType="ScrollBar">
+            <Setter Property="Width" Value="4"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Grid x:Name="Bg" Background="Transparent" SnapsToDevicePixels="true">
+                            <Border Width="4" Background="{DynamicResource SubContainerBgBrush}" CornerRadius="2" HorizontalAlignment="Center"/>
+                            <Track x:Name="PART_Track" IsDirectionReversed="true" HorizontalAlignment="Center">
+                                <Track.Thumb>
+                                    <Thumb Style="{DynamicResource SlimScrollThumbStyle}"/>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SlimScrollThumbStyle" TargetType="Thumb">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Border Width="4" Background="#5B70A6" CornerRadius="2" HorizontalAlignment="Center"/>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="#788EC6"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="CleanArrowButtonStyle" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="Transparent" Padding="6,2">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="#0284C7"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="ComboBox">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Background" Value="{DynamicResource ComboBgBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ComboFgBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ComboBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="8,4"/>
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid x:Name="MainGrid">
+                            <Border x:Name="Border" 
+                                    Background="{TemplateBinding Background}" 
+                                    BorderBrush="{TemplateBinding BorderBrush}" 
+                                    BorderThickness="{TemplateBinding BorderThickness}" 
+                                    CornerRadius="6">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <TextBlock Text="{TemplateBinding SelectedValue}"
+                                               Foreground="{TemplateBinding Foreground}"
+                                               FontWeight="{TemplateBinding FontWeight}"
+                                               FontSize="{TemplateBinding FontSize}"
+                                               HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                               VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                               Margin="{TemplateBinding Padding}"
+                                               IsHitTestVisible="False"/>
+
+                                    <TextBlock Grid.Column="1" Text="▼" FontSize="8" Foreground="{DynamicResource ComboFgBrush}" Margin="0,0,8,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                                </Grid>
+                            </Border>
+
+                            <ToggleButton x:Name="ToggleButton"
+                                          Background="Transparent" 
+                                          BorderThickness="0" 
+                                          Focusable="False"
+                                          ClickMode="Press"
+                                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border Background="Transparent"/>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+
+                            <Popup x:Name="PART_Popup" 
+                                   IsOpen="{TemplateBinding IsDropDownOpen}" 
+                                   AllowsTransparency="True" 
+                                   Focusable="False" 
+                                   Placement="Bottom">
+                                <Border x:Name="DropDownBorder" 
+                                        Background="{DynamicResource ComboBgBrush}" 
+                                        BorderBrush="#0284C7" 
+                                        BorderThickness="1.5" 
+                                        CornerRadius="6" 
+                                        MinWidth="{TemplateBinding ActualWidth}" 
+                                        Margin="0,4,0,0">
+                                    <ScrollViewer x:Name="DropDownScrollViewer" SnapsToDevicePixels="True">
+                                        <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Border" Property="BorderBrush" Value="#0284C7"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Border" Property="Opacity" Value="0.4"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="ComboBoxItem">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Background" Value="{DynamicResource ComboBgBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource MainTextBrush}"/>
+            <Setter Property="Padding" Value="8,6"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="IsEnabled" Value="{Binding IsEnabled}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" CornerRadius="4">
+                            <TextBlock Text="{Binding Name}" 
+                                       Foreground="{TemplateBinding Foreground}" 
+                                       HorizontalAlignment="Center" 
+                                       VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#0284C7"/>
+                                <Setter Property="Foreground" Value="#FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#0369A1"/>
+                                <Setter Property="Foreground" Value="#FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubContainerBgBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid x:Name="RosterRootGrid">
+        <!-- MAIN DASHBOARD CONTENT -->
+        <Grid Margin="16">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- 1. TOP HEADER BAR -->
+            <Grid Grid.Row="0" Margin="0,0,0,16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse Width="10" Height="10" Fill="#10B981" Margin="0,0,8,0"/>
+                    <TextBlock Text="Operations Dashboard" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource MainTextBrush}"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" CornerRadius="6" Padding="6,4" Margin="0,0,12,0">
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="BtnPrevWeek" Content="&lt;" Click="BtnPrevWeek_Click" Style="{StaticResource CleanArrowButtonStyle}"/>
+                            <TextBlock Text="{Binding CurrentWeekRangeText}" Foreground="{DynamicResource MainTextBrush}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0"/>
+                            <Button x:Name="BtnNextWeek" Content="&gt;" Click="BtnNextWeek_Click" Style="{StaticResource CleanArrowButtonStyle}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Background="#0C4A6E" CornerRadius="6" Padding="12,9" Margin="0,0,12,0">
+                        <TextBlock Text="45 Active Personnel" Foreground="#38BDF8" FontWeight="SemiBold"/>
+                    </Border>
+
+                    <!-- CLEAN PUBLISH ROSTER BUTTON -->
+                    <Button Click="BtnPublishRoster_Click" Focusable="False" Cursor="Hand">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="Bd" Background="#0284C7" CornerRadius="6" Padding="16,8">
+                                    <TextBlock Text="Publish roster" Foreground="White" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Bd" Property="Background" Value="#0369A1"/>
+                                    </Trigger>
+                                    <Trigger Property="IsPressed" Value="True">
+                                        <Setter TargetName="Bd" Property="Background" Value="#075985"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <!-- 2. QUALIFICATION ALERT CARDS (SORTED: MOST EXPIRED -> EXPIRING SOON SOONEST TO FARTHEST) -->
+            <ItemsControl Grid.Row="1" ItemsSource="{Binding QualificationAlerts}" Margin="0,0,0,4">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Width="235" Height="74" Margin="0,0,12,12" CornerRadius="8" 
+                                Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerBrush}" 
+                                BorderThickness="1.5" Padding="12" Cursor="Hand" MouseLeftButtonDown="AlertCard_Click">
+                            <Grid VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <Border x:Name="CardAvatarBg" Width="36" Height="36" CornerRadius="18" Background="{DynamicResource ExpiredAvatarBgBrush}" VerticalAlignment="Center">
+                                    <TextBlock x:Name="CardAvatarIcon" Text="👤" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource ExpiredFgBrush}"/>
+                                </Border>
+
+                                <Grid Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding FullName}" FontWeight="Bold" FontSize="12.5" Foreground="{DynamicResource MainTextBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,6,0"/>
+
+                                    <Border x:Name="CardStatusBadge" Grid.Row="0" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Padding="8,2.5" CornerRadius="6" Background="{DynamicResource ExpiredBadgeBgBrush}">
+                                        <TextBlock x:Name="CardStatusText" Text="{Binding Status}" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource ExpiredFgBrush}"/>
+                                    </Border>
+
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Text="{Binding PrimaryRole}" FontSize="11" Foreground="#0284C7" FontWeight="SemiBold" Margin="0,3,0,0"/>
+                                </Grid>
+                            </Grid>
+                        </Border>
+
+                        <!-- Expiring Soon Alert Card Styling -->
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding Status}" Value="Expiring Soon">
+                                <Setter TargetName="CardAvatarBg" Property="Background" Value="#261B11"/>
+                                <Setter TargetName="CardAvatarIcon" Property="Foreground" Value="#805833"/>
+                                <Setter TargetName="CardStatusBadge" Property="Background" Value="#805833"/>
+                                <Setter TargetName="CardStatusText" Property="Foreground" Value="#FFFFFF"/>
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- 3. MANUAL SHIFT ASSIGNMENT MAIN PANEL -->
+            <Border Grid.Row="2" Background="{DynamicResource CardBgBrush}" CornerRadius="10" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1.5" Padding="16">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0" Text="MANUAL SHIFT ASSIGNMENT (45 MECHANICS)" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}" FontSize="12" Margin="0,0,0,16"/>
+
+                    <!-- DAY HEADER COLUMN GRID -->
+                    <Grid Grid.Row="1" Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="220"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock Grid.Column="1" Text="{Binding WeekDays[0].HeaderLabel, FallbackValue='MON&#10;9'}" TextAlignment="Center" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}" FontSize="11"/>
+                        <TextBlock Grid.Column="2" Text="{Binding WeekDays[1].HeaderLabel, FallbackValue='TUE&#10;10'}" TextAlignment="Center" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}" FontSize="11"/>
+                        <TextBlock Grid.Column="3" Text="{Binding WeekDays[2].HeaderLabel, FallbackValue='WED&#10;11'}" TextAlignment="Center" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}" FontSize="11"/>
+                        <TextBlock Grid.Column="4" Text="{Binding WeekDays[3].HeaderLabel, FallbackValue='THU&#10;12'}" TextAlignment="Center" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}" FontSize="11"/>
+                        <TextBlock Grid.Column="5" Text="{Binding WeekDays[4].HeaderLabel, FallbackValue='FRI&#10;13'}" TextAlignment="Center" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}" FontSize="11"/>
+                        <TextBlock Grid.Column="6" Text="{Binding WeekDays[5].HeaderLabel, FallbackValue='SAT&#10;14'}" TextAlignment="Center" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}" FontSize="11"/>
+                        <TextBlock Grid.Column="7" Text="{Binding WeekDays[6].HeaderLabel, FallbackValue='SUN&#10;15'}" TextAlignment="Center" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}" FontSize="11"/>
+                    </Grid>
+
+                    <!-- COVERAGE SUMMARY BOX -->
+                    <Border Grid.Row="2" Background="{DynamicResource SubContainerBgBrush}" CornerRadius="8" Padding="0,8" Margin="0,0,0,16">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <!-- Morning Row -->
+                            <Grid Grid.Row="0" Margin="0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="220"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Morning coverage" FontWeight="SemiBold" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                                <ItemsControl Grid.Column="1" Grid.ColumnSpan="7" ItemsSource="{Binding WeekDays}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Rows="1" Columns="7"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding MorningCoverageText}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="#EF4444"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsMorningCompliant}" Value="True">
+                                                                <Setter Property="Foreground" Value="#10B981"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Grid>
+
+                            <!-- Afternoon Row -->
+                            <Grid Grid.Row="1" Margin="0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="220"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Afternoon coverage" FontWeight="SemiBold" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                                <ItemsControl Grid.Column="1" Grid.ColumnSpan="7" ItemsSource="{Binding WeekDays}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Rows="1" Columns="7"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding AfternoonCoverageText}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="#EF4444"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsAfternoonCompliant}" Value="True">
+                                                                <Setter Property="Foreground" Value="#10B981"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Grid>
+
+                            <!-- Night Row -->
+                            <Grid Grid.Row="2" Margin="0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="220"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Night coverage" FontWeight="SemiBold" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                                <ItemsControl Grid.Column="1" Grid.ColumnSpan="7" ItemsSource="{Binding WeekDays}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Rows="1" Columns="7"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding NightCoverageText}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="#EF4444"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsNightCompliant}" Value="True">
+                                                                <Setter Property="Foreground" Value="#10B981"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Grid>
+                        </Grid>
+                    </Border>
+
+                    <!-- MECHANIC ROSTER LIST -->
+                    <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding MechanicRows}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border x:Name="RowBorder" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1" Padding="0,6" Background="Transparent" CornerRadius="4">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="220"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0">
+                                                <Border x:Name="AvatarBg" Width="30" Height="30" CornerRadius="15" Background="{DynamicResource SubContainerBgBrush}" Margin="0,0,8,0">
+                                                    <TextBlock x:Name="AvatarIcon" Text="👤" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource SubTextBrush}" FontSize="12"/>
+                                                </Border>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding FullName}" FontWeight="Bold" Foreground="{DynamicResource MainTextBrush}" FontSize="12"/>
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="{Binding PrimaryRole}" Foreground="#0284C7" FontWeight="Bold" FontSize="11"/>
+                                                        <TextBlock x:Name="TxtExpiredTag" Text=" • EXPIRED" Foreground="#EF4444" FontWeight="Bold" FontSize="11" Margin="4,0,0,0" Visibility="Collapsed"/>
+                                                        <TextBlock x:Name="TxtExpiringSoonTag" Text=" • EXPIRING SOON" Foreground="#805833" FontWeight="Bold" FontSize="11" Margin="4,0,0,0" Visibility="Collapsed"/>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </StackPanel>
+
+                                            <ComboBox x:Name="CboMon" Grid.Column="1" ItemsSource="{Binding Days[0].Options}" SelectedValue="{Binding Days[0].SelectedShift, Mode=TwoWay}" SelectedValuePath="Name" DisplayMemberPath="Name" Margin="3,0"/>
+                                            <ComboBox x:Name="CboTue" Grid.Column="2" ItemsSource="{Binding Days[1].Options}" SelectedValue="{Binding Days[1].SelectedShift, Mode=TwoWay}" SelectedValuePath="Name" DisplayMemberPath="Name" Margin="3,0"/>
+                                            <ComboBox x:Name="CboWed" Grid.Column="3" ItemsSource="{Binding Days[2].Options}" SelectedValue="{Binding Days[2].SelectedShift, Mode=TwoWay}" SelectedValuePath="Name" DisplayMemberPath="Name" Margin="3,0"/>
+                                            <ComboBox x:Name="CboThu" Grid.Column="4" ItemsSource="{Binding Days[3].Options}" SelectedValue="{Binding Days[3].SelectedShift, Mode=TwoWay}" SelectedValuePath="Name" DisplayMemberPath="Name" Margin="3,0"/>
+                                            <ComboBox x:Name="CboFri" Grid.Column="5" ItemsSource="{Binding Days[4].Options}" SelectedValue="{Binding Days[4].SelectedShift, Mode=TwoWay}" SelectedValuePath="Name" DisplayMemberPath="Name" Margin="3,0"/>
+                                            <ComboBox x:Name="CboSat" Grid.Column="6" ItemsSource="{Binding Days[5].Options}" SelectedValue="{Binding Days[5].SelectedShift, Mode=TwoWay}" SelectedValuePath="Name" DisplayMemberPath="Name" Margin="3,0"/>
+                                            <ComboBox x:Name="CboSun" Grid.Column="7" ItemsSource="{Binding Days[6].Options}" SelectedValue="{Binding Days[6].SelectedShift, Mode=TwoWay}" SelectedValuePath="Name" DisplayMemberPath="Name" Margin="3,0"/>
+                                        </Grid>
+                                    </Border>
+
+                                    <DataTemplate.Triggers>
+                                        <!-- EXPIRED: Row tint + disabled dropdowns -->
+                                        <DataTrigger Binding="{Binding QualificationStatus}" Value="EXPIRED">
+                                            <Setter TargetName="RowBorder" Property="Background" Value="{DynamicResource ExpiredRowBgBrush}"/>
+                                            <Setter TargetName="AvatarBg" Property="Background" Value="{DynamicResource ExpiredAvatarBgBrush}"/>
+                                            <Setter TargetName="AvatarIcon" Property="Foreground" Value="{DynamicResource ExpiredFgBrush}"/>
+                                            <Setter TargetName="TxtExpiredTag" Property="Visibility" Value="Visible"/>
+                                            <Setter TargetName="CboMon" Property="IsEnabled" Value="False"/>
+                                            <Setter TargetName="CboTue" Property="IsEnabled" Value="False"/>
+                                            <Setter TargetName="CboWed" Property="IsEnabled" Value="False"/>
+                                            <Setter TargetName="CboThu" Property="IsEnabled" Value="False"/>
+                                            <Setter TargetName="CboFri" Property="IsEnabled" Value="False"/>
+                                            <Setter TargetName="CboSat" Property="IsEnabled" Value="False"/>
+                                            <Setter TargetName="CboSun" Property="IsEnabled" Value="False"/>
+                                        </DataTrigger>
+
+                                        <!-- EXPIRING SOON: Only #805833 text + user icon -->
+                                        <DataTrigger Binding="{Binding QualificationStatus}" Value="EXPIRING_SOON">
+                                            <Setter TargetName="AvatarIcon" Property="Foreground" Value="#805833"/>
+                                            <Setter TargetName="TxtExpiringSoonTag" Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding QualificationStatus}" Value="EXPIRING SOON">
+                                            <Setter TargetName="AvatarIcon" Property="Foreground" Value="#805833"/>
+                                            <Setter TargetName="TxtExpiringSoonTag" Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- MECHANIC EXPIRY / EXPIRING SOON POPUP MODAL OVERLAY -->
+        <Grid x:Name="ExpiredModalOverlay"
+              Panel.ZIndex="9999"
+              Background="#B3000000"
+              Visibility="Collapsed"
+              MouseDown="ExpiredModalOverlay_MouseDown">
+            <Border Width="500"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Background="{DynamicResource CardBgBrush}"
+                    BorderBrush="{DynamicResource DividerBrush}"
+                    BorderThickness="1"
+                    CornerRadius="16"
+                    Padding="24">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- 1. Header -->
+                    <Grid Grid.Row="0" Margin="0,0,0,20">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0" Width="48" Height="48" CornerRadius="10" Background="{DynamicResource SubContainerBgBrush}" Margin="0,0,14,0">
+                            <TextBlock x:Name="TxtModalAvatarIcon" Text="👤" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource SubTextBrush}"/>
+                        </Border>
+
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock x:Name="TxtModalMechanicName" Text="Andrew Tan" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource MainTextBrush}"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                <Border Background="#2A334E" Padding="8,3" CornerRadius="5" Margin="0,0,6,0">
+                                    <TextBlock x:Name="TxtModalRole" Text="MS" FontSize="11" FontWeight="Bold" Foreground="#E2E8F0"/>
+                                </Border>
+                                <Border Background="#2A334E" Padding="8,3" CornerRadius="5" Margin="0,0,6,0">
+                                    <TextBlock x:Name="TxtModalAmtLicense" Text="AMT-26021" FontSize="11" FontWeight="Bold" Foreground="#E2E8F0"/>
+                                </Border>
+                                <Border x:Name="ModalStatusPill" Background="#4C1D24" Padding="10,3" CornerRadius="8">
+                                    <TextBlock x:Name="TxtModalExpiredBadge" Text="EXPIRED" FontSize="11" FontWeight="Bold" Foreground="#FB7185"/>
+                                </Border>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <Button Grid.Column="2" 
+                                Click="BtnCloseExpiredModal_Click" 
+                                Cursor="Hand" 
+                                VerticalAlignment="Top" 
+                                HorizontalAlignment="Right"
+                                Focusable="False">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="Bd" Width="28" Height="28" CornerRadius="14" Background="Transparent">
+                                        <TextBlock x:Name="Txt" Text="✕" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Bd" Property="Background" Value="#2A334E"/>
+                                            <Setter TargetName="Txt" Property="Foreground" Value="#F8FAFC"/>
+                                        </Trigger>
+                                        <Trigger Property="IsPressed" Value="True">
+                                            <Setter TargetName="Bd" Property="Background" Value="#1E293D"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+                    </Grid>
+
+                    <!-- 2. Cert Info Card -->
+                    <Grid Grid.Row="1" Margin="0,0,0,18" ClipToBounds="False">
+                        <Border Background="{DynamicResource SubContainerBgBrush}" CornerRadius="12" Padding="20,16">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="CERT ID" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}"/>
+                                        <TextBlock x:Name="TxtModalCertId" Text="N/A" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource MainTextBrush}" Margin="0,5,0,0" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="ISSUED DATE" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}"/>
+                                        <TextBlock x:Name="TxtModalIssuedDate" Text="N/A" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource MainTextBrush}" Margin="0,5,0,0" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="VALID UNTIL" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}"/>
+                                        <TextBlock x:Name="TxtModalValidUntil" Text="N/A" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource MainTextBrush}" Margin="0,5,0,0" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <Rectangle Height="1" Fill="{DynamicResource DividerBrush}" Margin="0,0,0,14"/>
+
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="TxtModalDurationPrefix" Text="Overdue by " FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource MainTextBrush}"/>
+                                    <TextBlock x:Name="TxtModalOverdueDays" Text="N/A" FontSize="12.5" FontWeight="Bold" Foreground="#FB7185"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Button x:Name="BtnPrevCert"
+                                Click="BtnPrevCert_Click"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Center"
+                                Margin="-10,0,0,0"
+                                Cursor="Hand"
+                                Visibility="Collapsed"
+                                ToolTip="Previous Certificate"
+                                Focusable="False">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="Bd" Width="28" Height="28" CornerRadius="14" Background="#161C2C" BorderBrush="#252F48" BorderThickness="1">
+                                        <TextBlock x:Name="TxtArrow" Text="❮" FontSize="10" Foreground="#64748B" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="-1,0,0,0"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Bd" Property="Background" Value="#222C44"/>
+                                            <Setter TargetName="Bd" Property="BorderBrush" Value="#38BDF8"/>
+                                            <Setter TargetName="TxtArrow" Property="Foreground" Value="#38BDF8"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+
+                        <Button x:Name="BtnNextCert"
+                                Click="BtnNextCert_Click"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center"
+                                Margin="0,0,-10,0"
+                                Cursor="Hand"
+                                Visibility="Collapsed"
+                                ToolTip="Next Certificate"
+                                Focusable="False">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="Bd" Width="28" Height="28" CornerRadius="14" Background="#161C2C" BorderBrush="#252F48" BorderThickness="1">
+                                        <TextBlock x:Name="TxtArrow" Text="❯" FontSize="10" Foreground="#64748B" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="1,0,0,0"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Bd" Property="Background" Value="#222C44"/>
+                                            <Setter TargetName="Bd" Property="BorderBrush" Value="#38BDF8"/>
+                                            <Setter TargetName="TxtArrow" Property="Foreground" Value="#38BDF8"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+                    </Grid>
+
+                    <!-- 3. Soft Warning Box -->
+                    <Border x:Name="ModalWarningBox" Grid.Row="2" Background="#28151B" BorderBrush="#4A1822" BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,0,0,20">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="⚠️" FontSize="13" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="TxtModalActionPrefix" Text="Action Required for " FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource MainTextBrush}" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="TxtModalActionShift" Text="Off (Wed)." FontSize="12.5" FontWeight="Bold" Foreground="#FB7185" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 4. Action Button -->
+                    <Button x:Name="BtnModalPrimaryAction"
+                            Grid.Row="3" 
+                            Content="Nominate Replacement"
+                            Click="BtnNominateReplacement_Click" 
+                            Height="44" 
+                            Cursor="Hand" 
+                            Focusable="False" 
+                            HorizontalAlignment="Stretch"
+                            Background="#E05263">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="8">
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <TextBlock Text="{TemplateBinding Content}" FontWeight="Bold" FontSize="14" Foreground="White" VerticalAlignment="Center"/>
+                                        <TextBlock Text=" →" FontWeight="Bold" FontSize="15" Foreground="White" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Bd" Property="Opacity" Value="0.9"/>
+                                    </Trigger>
+                                    <Trigger Property="IsPressed" Value="True">
+                                        <Setter TargetName="Bd" Property="Opacity" Value="0.8"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>
