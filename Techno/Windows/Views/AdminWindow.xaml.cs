@@ -38,6 +38,7 @@ namespace Techno.Windows
         // View Instances
         private RosterPlanning? _rosterPlanningView;
         private ForecastTraining? _forecastTrainingView;
+        private Approvals? _approvalsView;
         private Personnel? _personnelView;
 
         static AdminWindow()
@@ -152,7 +153,17 @@ namespace Techno.Windows
             HighlightActiveNavButton(BtnApprovals, TxtNavApprovals);
             UserSettingsOverlay.Visibility = Visibility.Collapsed;
             UserSettingsHost.Content = null;
-            ContentHost.Content = null; // Blank placeholder
+
+            if (_approvalsView == null)
+            {
+                _approvalsView = new Approvals();
+            }
+            else
+            {
+                _ = _approvalsView.LoadApprovalsQueueAsync();
+            }
+
+            ContentHost.Content = _approvalsView;
         }
 
         private void BtnPersonnel_Click(object sender, RoutedEventArgs e)
@@ -408,6 +419,10 @@ namespace Techno.Windows
             {
                 _ = _forecastTrainingView.RefreshDashboardDataAsync();
             }
+            else if (ContentHost.Content == _approvalsView && _approvalsView != null)
+            {
+                _ = _approvalsView.LoadApprovalsQueueAsync();
+            }
 
             var spinAnimation = new DoubleAnimation
             {
@@ -490,7 +505,11 @@ namespace Techno.Windows
 
                 if (string.IsNullOrEmpty(avatarUrl)) return;
 
-                byte[] imageBytes = await _httpClient.GetByteArrayAsync(avatarUrl);
+                byte[] imageBytes = avatarUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                                    avatarUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+                    ? await _httpClient.GetByteArrayAsync(avatarUrl)
+                    : Convert.FromBase64String(avatarUrl);
+
                 var bitmap = DecodeAvatar(imageBytes);
 
                 AvatarCache.Set(username, bitmap);

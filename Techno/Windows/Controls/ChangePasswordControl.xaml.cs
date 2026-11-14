@@ -19,7 +19,7 @@ namespace Techno.Windows
             "M12,4.5C7,4.5 2.73,7.61 1,12C2.73,16.39 7,19.5 12,19.5C17,19.5 21.27,16.39 23,12C21.27,7.61 17,4.5 12,4.5ZM12,17C9.24,17 7,14.76 7,12C7,9.24 9.24,7 12,7C14.76,7 17,9.24 17,12C17,14.76 14.76,17 12,17ZM12,9C10.34,9 9,10.34 9,12C9,13.66 10.34,15 12,15C13.66,15 15,13.66 15,12C15,10.34 13.66,9 12,9Z M3.2,1.8 L22.2,20.8 L20.8,22.2 L1.8,3.2 Z");
 
         public UserProfile? CurrentUser { get; set; }
-        private readonly PostgresAuthService _authService = new PostgresAuthService();
+        private readonly DatabaseService _db = new DatabaseService();
 
         private bool _isCurrentPassVisible = false;
         private bool _isNewPassVisible = false;
@@ -161,7 +161,7 @@ namespace Techno.Windows
             BtnChangePassword.IsEnabled = false;
             ShowStatus("Updating Password...", isError: false);
 
-            bool success = await _authService.UpdatePasswordAsync(CurrentUser.Id, newPassword);
+            bool success = await _db.UpdatePasswordAsync(CurrentUser.Id, newPassword);
 
             if (success)
             {
@@ -222,7 +222,6 @@ namespace Techno.Windows
                 return;
             }
 
-            // Fallback: ensure no invisible overlay blocks clicks if host is not found
             DependencyObject? parent = VisualTreeHelper.GetParent(this);
             while (parent != null)
             {

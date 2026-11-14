@@ -51,7 +51,7 @@ namespace Techno.Windows
 
         #region Fields
 
-        private readonly PostgresAuthService _authService = new PostgresAuthService();
+        private readonly DatabaseService _db = new DatabaseService();
 
         private bool _isPasswordVisible;
         private int _failedAttempts = 0;
@@ -137,8 +137,7 @@ namespace Techno.Windows
 
             await Task.Delay(StatusRenderDelayMs);
 
-            // Query PostgreSQL Database directly
-            var (success, user, errorMessage) = await _authService.AuthenticateUserAsync(username, password);
+            var (success, user, errorMessage) = await _db.AuthenticateUserAsync(username, password);
 
             if (success && user != null)
             {
@@ -147,11 +146,13 @@ namespace Techno.Windows
             else if (errorMessage.StartsWith("Database Connection Error") || errorMessage.Contains("Error"))
             {
                 ShowStatus(errorMessage, isError: true);
+                BtnLogIn.IsEnabled = true;
             }
             else
             {
                 HandleLoginFailure();
-            }       
+                BtnLogIn.IsEnabled = true;
+            }
         }
 
         #endregion

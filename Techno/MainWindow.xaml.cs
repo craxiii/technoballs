@@ -1,4 +1,5 @@
 ﻿using System.Windows;
+using Techno.Services;
 using Techno.Windows;
 
 namespace Techno
@@ -13,8 +14,25 @@ namespace Techno
             this.Height = SystemParameters.WorkArea.Height * 0.93;
             this.WindowStartupLocation = WindowStartupLocation.CenterScreen;
 
-            // Navigates directly to the login authentication view
-            NavigateTo(new AdminWindow());
+            LoadTestAccountAsync();
+        }
+
+        private async void LoadTestAccountAsync()
+        {
+            var db = new DatabaseService();
+
+            // Put the username and password of the mechanic account you want to open
+            var result = await db.AuthenticateUserAsync("thomas.gonzales", "gonzalesthomas123");
+
+            if (result.Success && result.User != null)
+            {
+                NavigateTo(new GuestWindow(result.User));
+            }
+            else
+            {
+                MessageBox.Show($"Auto-login failed: {result.ErrorMessage}");
+                NavigateTo(new LogInWindow());
+            }
         }
 
         public void NavigateTo(System.Windows.Controls.UserControl newPage)

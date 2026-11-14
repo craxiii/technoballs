@@ -2,14 +2,12 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Configuration;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using Npgsql;
 using Techno.Models;
 using Techno.Services;
 
@@ -17,7 +15,7 @@ namespace Techno.Windows.Controls.AdminFeatures
 {
     public partial class RosterPlanning : UserControl, INotifyPropertyChanged
     {
-        private readonly string _connectionString;
+        private readonly DatabaseService _db = new DatabaseService();
         private DateTime _currentWeekStart;
 
         public ObservableCollection<MechanicRosterRow> MechanicRows { get; set; } = new();
@@ -42,9 +40,6 @@ namespace Techno.Windows.Controls.AdminFeatures
             InitializeComponent();
             DataContext = this;
 
-            _connectionString = ConfigurationManager.ConnectionStrings["PostgresDb"]?.ConnectionString
-                ?? "Host=localhost;Port=5432;Database=techno_db;Username=postgres;Password=supercraxi;";
-
             _currentWeekStart = new DateTime(2026, 11, 9);
 
             Unloaded += RosterPlanning_Unloaded;
@@ -53,7 +48,6 @@ namespace Techno.Windows.Controls.AdminFeatures
 
         private void RosterPlanning_Unloaded(object sender, RoutedEventArgs e)
         {
-            // Restore modal overlay back into RosterRootGrid when switching views
             if (_windowHostPanel != null && ExpiredModalOverlay.Parent == _windowHostPanel)
             {
                 ExpiredModalOverlay.Visibility = Visibility.Collapsed;
@@ -124,6 +118,7 @@ namespace Techno.Windows.Controls.AdminFeatures
                 _windowHostPanel = rootPanel;
             }
         }
+
         public async Task LoadRosterDataAsync()
         {
             MechanicRows.Clear();
@@ -158,83 +153,15 @@ namespace Techno.Windows.Controls.AdminFeatures
 
             try
             {
-                using var conn = new NpgsqlConnection(_connectionString);
-                await conn.OpenAsync();
-
-                // 1. Query BOTH expired and expiring-soon certificates grouped by user_id
-                var alertCertsMap = new Dictionary<int, List<ExpiredCertDetail>>();
-                const string alertCertsQuery = @"
-                    SELECT 
-                        uq.user_id,
-                        COALESCE(qc.code, qc.name, 'L2_LINE_MAINT') AS cert_id,
-                        uq.completion_date AS issued_date,
-                        uq.expiration_date AS expiry_date
-                    FROM public.user_qualifications uq
-                    LEFT JOIN public.qualification_catalog qc ON qc.id = uq.qualification_id
-                    WHERE uq.status ILIKE 'EXPIRED' 
-                       OR uq.status ILIKE 'EXPIRING%'
-                       OR uq.expiration_date <= (CURRENT_DATE + INTERVAL '30 days')
-                    ORDER BY uq.expiration_date ASC;";
-
-                using (var certCmd = new NpgsqlCommand(alertCertsQuery, conn))
-                using (var certReader = await certCmd.ExecuteReaderAsync())
-                {
-                    while (await certReader.ReadAsync())
-                    {
-                        int uid = certReader.GetInt32(0);
-                        var detail = new ExpiredCertDetail
-                        {
-                            CertId = certReader.GetString(1),
-                            IssuedDate = certReader.IsDBNull(2) ? null : certReader.GetDateTime(2),
-                            ExpiryDate = certReader.IsDBNull(3) ? null : certReader.GetDateTime(3)
-                        };
-
-                        if (!alertCertsMap.ContainsKey(uid))
-                        {
-                            alertCertsMap[uid] = new List<ExpiredCertDetail>();
-                        }
-                        alertCertsMap[uid].Add(detail);
-                    }
-                }
-
-                // 2. Query mechanic roster records & assigned shift
-                const string userQuery = @"
-                    SELECT 
-                        v.user_id, 
-                        v.full_name, 
-                        v.primary_role,
-                        v.overall_status,
-                        v.is_core_expired,
-                        COALESCE(u.amt_license, 'AMT-' || LPAD(v.user_id::text, 5, '0')) AS amt_license,
-                        COALESCE(ra.shift_type || ' (' || TO_CHAR(ra.work_date, 'Dy') || ')', 'Off (Wed)') AS affected_shift
-                    FROM view_mechanic_qualification_summary v
-                    LEFT JOIN users u ON u.id = v.user_id
-                    LEFT JOIN LATERAL (
-                        SELECT shift_type, work_date 
-                        FROM roster_assignments 
-                        WHERE user_id = v.user_id AND work_date >= CURRENT_DATE
-                        ORDER BY work_date ASC
-                        LIMIT 1
-                    ) ra ON true
-                    ORDER BY v.user_id ASC;";
-
-                using var cmd = new NpgsqlCommand(userQuery, conn);
-                using var reader = await cmd.ExecuteReaderAsync();
+                var alertCertsMap = await _db.GetQualificationAlertCertsAsync();
+                var mechanicRecords = await _db.GetRosterMechanicsAsync();
+                var shiftMap = await _db.GetWeeklyShiftsAsync(_currentWeekStart, _currentWeekStart.AddDays(6));
 
                 var tempRows = new List<MechanicRosterRow>();
                 var unsortedAlerts = new List<(QualificationAlert Alert, bool IsExpiringSoon, int ExpiredCount, DateTime EarliestExpiry)>();
 
-                while (await reader.ReadAsync())
+                foreach (var (row, amtLicense, affectedShift) in mechanicRecords)
                 {
-                    var row = new MechanicRosterRow
-                    {
-                        UserId = reader.GetInt32(0),
-                        FullName = reader.GetString(1),
-                        PrimaryRole = reader.IsDBNull(2) ? "NCS" : reader.GetString(2),
-                        QualificationStatus = reader.IsDBNull(3) ? "VALID" : reader.GetString(3),
-                        IsCoreExpired = !reader.IsDBNull(4) && reader.GetBoolean(4)
-                    };
-
                     tempRows.Add(row);
 
                     if (!row.QualificationStatus.Equals("VALID", StringComparison.OrdinalIgnoreCase))
@@ -242,7 +169,6 @@ namespace Techno.Windows.Controls.AdminFeatures
                         var allCerts = alertCertsMap.TryGetValue(row.UserId, out var certs) ? certs : new List<ExpiredCertDetail>();
                         bool isExpiringSoon = row.QualificationStatus.Contains("EXPIRING", StringComparison.OrdinalIgnoreCase);
 
-                        // Separate expired certs vs upcoming certs for accurate counts & modal items
                         var relevantCerts = isExpiringSoon
                             ? allCerts.Where(c => !c.ExpiryDate.HasValue || c.ExpiryDate.Value.Date >= DateTime.Today).ToList()
                             : allCerts.Where(c => c.ExpiryDate.HasValue && c.ExpiryDate.Value.Date < DateTime.Today).ToList();
@@ -270,20 +196,18 @@ namespace Techno.Windows.Controls.AdminFeatures
                             FullName = row.FullName,
                             PrimaryRole = row.PrimaryRole,
                             Status = badgeStatus,
-                            AmtLicense = reader.IsDBNull(5) ? $"AMT-{row.UserId:D5}" : reader.GetString(5),
+                            AmtLicense = amtLicense,
                             CertId = firstCert?.CertId ?? "L2_LINE_MAINT",
                             IssuedDate = firstCert?.IssuedDate,
                             ExpiryDate = firstCert?.ExpiryDate,
-                            AffectedShift = reader.IsDBNull(6) ? "Off (Wed)" : reader.GetString(6),
+                            AffectedShift = affectedShift,
                             ExpiredCertificates = relevantCerts
                         };
 
                         unsortedAlerts.Add((alert, isExpiringSoon, expiredCount, earliestExpiry));
                     }
                 }
-                reader.Close();
 
-                // Sort: 1) Expired before Expiring Soon, 2) Most expired count first, 3) Soonest expiry to farthest
                 var sortedAlerts = unsortedAlerts
                     .OrderBy(x => x.IsExpiringSoon ? 1 : 0)
                     .ThenByDescending(x => x.ExpiredCount)
@@ -293,27 +217,6 @@ namespace Techno.Windows.Controls.AdminFeatures
                 foreach (var alert in sortedAlerts)
                 {
                     QualificationAlerts.Add(alert);
-                }
-
-                DateTime weekEnd = _currentWeekStart.AddDays(6);
-                const string shiftQuery = @"
-                    SELECT user_id, work_date, shift_type 
-                    FROM roster_assignments 
-                    WHERE work_date BETWEEN @startDate AND @endDate;";
-
-                using var shiftCmd = new NpgsqlCommand(shiftQuery, conn);
-                shiftCmd.Parameters.AddWithValue("startDate", _currentWeekStart);
-                shiftCmd.Parameters.AddWithValue("endDate", weekEnd);
-
-                using var shiftReader = await shiftCmd.ExecuteReaderAsync();
-                var shiftMap = new Dictionary<(int userId, DateTime date), string>();
-
-                while (await shiftReader.ReadAsync())
-                {
-                    int uid = shiftReader.GetInt32(0);
-                    DateTime date = shiftReader.GetDateTime(1).Date;
-                    string shift = shiftReader.GetString(2);
-                    shiftMap[(uid, date)] = shift;
                 }
 
                 foreach (var row in tempRows)
@@ -348,33 +251,7 @@ namespace Techno.Windows.Controls.AdminFeatures
         {
             try
             {
-                using var conn = new NpgsqlConnection(_connectionString);
-                await conn.OpenAsync();
-                using var transaction = await conn.BeginTransactionAsync();
-
-                const string upsertQuery = @"
-                    INSERT INTO roster_assignments (user_id, work_date, shift_type, updated_at)
-                    VALUES (@userId, @workDate, @shiftType, CURRENT_TIMESTAMP)
-                    ON CONFLICT (user_id, work_date) 
-                    DO UPDATE SET shift_type = EXCLUDED.shift_type, updated_at = CURRENT_TIMESTAMP;";
-
-                foreach (var row in MechanicRows)
-                {
-                    for (int i = 0; i < 7; i++)
-                    {
-                        DateTime date = _currentWeekStart.AddDays(i).Date;
-                        string shift = row.Days[i].SelectedShift;
-
-                        using var cmd = new NpgsqlCommand(upsertQuery, conn, transaction);
-                        cmd.Parameters.AddWithValue("userId", row.UserId);
-                        cmd.Parameters.AddWithValue("workDate", date);
-                        cmd.Parameters.AddWithValue("shiftType", shift);
-
-                        await cmd.ExecuteNonQueryAsync();
-                    }
-                }
-
-                await transaction.CommitAsync();
+                await _db.PublishWeeklyRosterAsync(MechanicRows, _currentWeekStart);
                 MessageBox.Show("Roster published and saved to database successfully!", "Roster Published", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
@@ -446,7 +323,6 @@ namespace Techno.Windows.Controls.AdminFeatures
 
             DisplayCurrentCertificate();
 
-            // Promote overlay to the top-level Window container so the backdrop covers sidebars too
             PromoteModalOverlayToFullWindow();
             ExpiredModalOverlay.Visibility = Visibility.Visible;
         }
@@ -582,10 +458,6 @@ namespace Techno.Windows.Controls.AdminFeatures
             if (isExpiringSoon)
             {
                 RequestNavigateToForecast?.Invoke(this, EventArgs.Empty);
-            }
-            else
-            {
-                // Existing replacement nomination workflow for EXPIRED mechanics
             }
         }
 

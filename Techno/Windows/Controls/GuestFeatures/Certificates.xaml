@@ -1,0 +1,474 @@
+﻿<UserControl x:Class="Techno.Windows.Controls.GuestFeatures.Certificates"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             mc:Ignorable="d"
+             Background="Transparent"
+             d:DesignHeight="750"
+             d:DesignWidth="1000">
+
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+
+        <Style x:Key="PrimaryCyanButtonStyle" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Background" Value="#17B8DA"/>
+            <Setter Property="Foreground" Value="#060C23"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Padding" Value="16,8"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#38BDF8"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SecondaryOutlineButtonStyle" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Background" Value="{DynamicResource SubContainerBgBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource MainTextBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Padding" Value="14,7"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="8"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#17B8DA"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid Margin="16">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- TOP HEADER BAR -->
+            <Border Grid.Row="0"
+                    Background="{DynamicResource CardBgBrush}"
+                    BorderBrush="{DynamicResource DividerBrush}"
+                    BorderThickness="1.5"
+                    CornerRadius="12"
+                    Padding="18,14"
+                    Margin="0,0,0,16">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Ellipse Width="10" Height="10" Fill="#F59E0B" Margin="0,0,10,0"/>
+                        <TextBlock Text="View / Upload Certificates"
+                                   FontSize="17"
+                                   FontWeight="Bold"
+                                   Foreground="{DynamicResource MainTextBrush}"
+                                   VerticalAlignment="Center"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock x:Name="TxtMechanicIdentity"
+                                   Text="Mechanic • AMT-00000 • AMT"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource SubTextBrush}"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,16,0"/>
+
+                        <Button x:Name="BtnOpenUploadModal"
+                                Content="+ Upload Certificate"
+                                Style="{StaticResource PrimaryCyanButtonStyle}"
+                                Click="BtnOpenUploadModal_Click"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- MY CERTIFICATES -->
+            <Border Grid.Row="1"
+                    Background="{DynamicResource CardBgBrush}"
+                    BorderBrush="{DynamicResource DividerBrush}"
+                    BorderThickness="1.5"
+                    CornerRadius="12"
+                    Padding="20,16"
+                    Margin="0,0,0,16">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0"
+                               Text="MY CERTIFICATES (SET BY THE MANAGER'S APPROVALS)"
+                               FontSize="11.5"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource SubTextBrush}"
+                               Margin="0,0,0,14"/>
+
+                    <Grid Grid.Row="1" Margin="8,0,8,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="125"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="120"/>
+                            <ColumnDefinition Width="120"/>
+                            <ColumnDefinition Width="150"/>
+                            <ColumnDefinition Width="165"/>
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock Grid.Column="0" Text="CODE" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}"/>
+                        <TextBlock Grid.Column="1" Text="COURSE" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}"/>
+                        <TextBlock Grid.Column="2" Text="ISSUED" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}"/>
+                        <TextBlock Grid.Column="3" Text="EXPIRES" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}"/>
+                        <TextBlock Grid.Column="4" Text="STATUS" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}"/>
+                    </Grid>
+
+                    <ItemsControl Grid.Row="2" ItemsSource="{Binding MyCertificates}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border BorderBrush="{DynamicResource DividerBrush}"
+                                        BorderThickness="0,1,0,0"
+                                        Padding="8,11">
+                                    <Grid VerticalAlignment="Center">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="125"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="120"/>
+                                            <ColumnDefinition Width="120"/>
+                                            <ColumnDefinition Width="150"/>
+                                            <ColumnDefinition Width="165"/>
+                                        </Grid.ColumnDefinitions>
+
+                                        <TextBlock Grid.Column="0"
+                                                   Text="{Binding Code}"
+                                                   FontSize="11.5"
+                                                   FontWeight="Bold"
+                                                   Foreground="#F59E0B"
+                                                   VerticalAlignment="Center"/>
+
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding CourseName}"
+                                                   FontSize="12.5"
+                                                   FontWeight="Bold"
+                                                   Foreground="{DynamicResource MainTextBrush}"
+                                                   VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Margin="0,0,12,0"/>
+
+                                        <TextBlock Grid.Column="2"
+                                                   Text="{Binding IssuedText}"
+                                                   FontSize="12"
+                                                   Foreground="{DynamicResource SubTextBrush}"
+                                                   VerticalAlignment="Center"/>
+
+                                        <TextBlock Grid.Column="3"
+                                                   Text="{Binding ExpiryText}"
+                                                   FontSize="12"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource MainTextBrush}"
+                                                   VerticalAlignment="Center"/>
+
+                                        <Border x:Name="StatusBadge"
+                                                Grid.Column="4"
+                                                Background="#064E3B"
+                                                CornerRadius="5"
+                                                Padding="10,4"
+                                                HorizontalAlignment="Left"
+                                                VerticalAlignment="Center">
+                                            <TextBlock x:Name="TxtStatusBadge"
+                                                       Text="{Binding StatusPillText}"
+                                                       FontSize="10.5"
+                                                       FontWeight="Bold"
+                                                       Foreground="#34D399"/>
+                                        </Border>
+
+                                        <Border Grid.Column="5"
+                                                Visibility="{Binding HasPendingApproval, Converter={StaticResource BoolToVis}}"
+                                                Background="#451A03"
+                                                BorderBrush="#D97706"
+                                                BorderThickness="1"
+                                                CornerRadius="5"
+                                                Padding="10,4"
+                                                HorizontalAlignment="Right"
+                                                VerticalAlignment="Center">
+                                            <TextBlock Text="AWAITING APPROVAL"
+                                                       FontSize="10"
+                                                       FontWeight="Bold"
+                                                       Foreground="#FBBF24"/>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding StatusCategory}" Value="Expiring">
+                                        <Setter TargetName="StatusBadge" Property="Background" Value="#451A03"/>
+                                        <Setter TargetName="TxtStatusBadge" Property="Foreground" Value="#FBBF24"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding StatusCategory}" Value="Expired">
+                                        <Setter TargetName="StatusBadge" Property="Background" Value="#3B1E22"/>
+                                        <Setter TargetName="TxtStatusBadge" Property="Foreground" Value="#FB7185"/>
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Grid>
+            </Border>
+
+            <!-- MY SUBMISSIONS -->
+            <Border Grid.Row="2"
+                    Background="{DynamicResource CardBgBrush}"
+                    BorderBrush="{DynamicResource DividerBrush}"
+                    BorderThickness="1.5"
+                    CornerRadius="12"
+                    Padding="20,16">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0"
+                               Text="MY SUBMISSIONS"
+                               FontSize="11.5"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource SubTextBrush}"
+                               Margin="0,0,0,12"/>
+
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding MySubmissions}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{DynamicResource SubContainerBgBrush}"
+                                            BorderBrush="{DynamicResource DividerBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="8"
+                                            Padding="14,11"
+                                            Margin="0,0,0,8">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding DescriptionText}"
+                                                           FontSize="12.5"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource MainTextBrush}"/>
+
+                                                <TextBlock Text="{Binding ReviewerNote, StringFormat='Manager Note: {0}'}"
+                                                           Visibility="{Binding HasReviewerNote, Converter={StaticResource BoolToVis}}"
+                                                           FontSize="11.5"
+                                                           Foreground="#FB7185"
+                                                           Margin="0,3,0,0"/>
+                                            </StackPanel>
+
+                                            <Border x:Name="SubmissionBadge"
+                                                    Grid.Column="1"
+                                                    Background="#451A03"
+                                                    BorderBrush="#D97706"
+                                                    BorderThickness="1"
+                                                    CornerRadius="5"
+                                                    Padding="10,4"
+                                                    VerticalAlignment="Center">
+                                                <TextBlock x:Name="TxtSubmissionStatus"
+                                                           Text="{Binding ApprovalStatus}"
+                                                           FontSize="10.5"
+                                                           FontWeight="Bold"
+                                                           Foreground="#FBBF24"/>
+                                            </Border>
+                                        </Grid>
+                                    </Border>
+
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding ApprovalStatus}" Value="APPROVED">
+                                            <Setter TargetName="SubmissionBadge" Property="Background" Value="#064E3B"/>
+                                            <Setter TargetName="SubmissionBadge" Property="BorderBrush" Value="#10B981"/>
+                                            <Setter TargetName="TxtSubmissionStatus" Property="Foreground" Value="#34D399"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding ApprovalStatus}" Value="RETURNED">
+                                            <Setter TargetName="SubmissionBadge" Property="Background" Value="#3B1E22"/>
+                                            <Setter TargetName="SubmissionBadge" Property="BorderBrush" Value="#FB7185"/>
+                                            <Setter TargetName="TxtSubmissionStatus" Property="Foreground" Value="#FB7185"/>
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- UPLOAD & VERIFY MODAL -->
+        <Grid x:Name="UploadModalOverlay"
+              Background="#CC060C23"
+              Visibility="Collapsed"
+              Panel.ZIndex="100">
+            <Border Width="540"
+                    VerticalAlignment="Center"
+                    HorizontalAlignment="Center"
+                    Background="{DynamicResource CardBgBrush}"
+                    BorderBrush="#17B8DA"
+                    BorderThickness="1.5"
+                    CornerRadius="14"
+                    Padding="24">
+                <StackPanel>
+                    <Grid Margin="0,0,0,16">
+                        <TextBlock Text="Upload Certificate Soft Copy"
+                                   FontSize="17"
+                                   FontWeight="Bold"
+                                   Foreground="{DynamicResource MainTextBrush}"
+                                   VerticalAlignment="Center"/>
+                        <Button Content="✕"
+                                HorizontalAlignment="Right"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                Foreground="{DynamicResource SubTextBrush}"
+                                FontSize="15"
+                                Cursor="Hand"
+                                Click="BtnCloseModal_Click"/>
+                    </Grid>
+
+                    <TextBlock Text="1. SELECT QUALIFICATION / COURSE"
+                               FontSize="11"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource SubTextBrush}"
+                               Margin="0,0,0,6"/>
+                    <ComboBox x:Name="CmbCatalogCourses"
+                              DisplayMemberPath="DisplayLabel"
+                              Height="36"
+                              Padding="10,6"
+                              Margin="0,0,0,16"
+                              SelectionChanged="CmbCatalogCourses_SelectionChanged"/>
+
+                    <TextBlock Text="2. ATTACH CERTIFICATE SOFT COPY (.PDF)"
+                               FontSize="11"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource SubTextBrush}"
+                               Margin="0,0,0,6"/>
+                    <Grid Margin="0,0,0,16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0"
+                                Background="{DynamicResource SubContainerBgBrush}"
+                                BorderBrush="{DynamicResource DividerBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="12,8"
+                                Margin="0,0,8,0">
+                            <TextBlock x:Name="TxtSelectedFileName"
+                                       Text="No file selected..."
+                                       FontSize="12"
+                                       Foreground="{DynamicResource SubTextBrush}"
+                                       TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center"/>
+                        </Border>
+
+                        <Button Grid.Column="1"
+                                Content="Browse File"
+                                Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                Click="BtnBrowseFile_Click"/>
+                    </Grid>
+
+                    <Border x:Name="VerificationPreviewBox"
+                            Visibility="Collapsed"
+                            Background="{DynamicResource SubContainerBgBrush}"
+                            BorderBrush="{DynamicResource DividerBrush}"
+                            BorderThickness="1"
+                            CornerRadius="10"
+                            Padding="14"
+                            Margin="0,0,0,16">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,8">
+                                <TextBlock Text="FIRST-STEP RULE VERIFICATION"
+                                           FontSize="10.5"
+                                           FontWeight="Bold"
+                                           Foreground="{DynamicResource SubTextBrush}"
+                                           VerticalAlignment="Center"/>
+                                <Border x:Name="PreviewBadgeBorder"
+                                        HorizontalAlignment="Right"
+                                        Background="#064E3B"
+                                        CornerRadius="5"
+                                        Padding="8,3">
+                                    <TextBlock x:Name="TxtPreviewBadge"
+                                               Text="ALL CHECKS PASSED"
+                                               FontSize="10"
+                                               FontWeight="Bold"
+                                               Foreground="#34D399"/>
+                                </Border>
+                            </Grid>
+
+                            <TextBlock x:Name="TxtPreviewSummary"
+                                       Text="All 5 certificate checks verified."
+                                       FontSize="12"
+                                       Foreground="{DynamicResource MainTextBrush}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,0,0,10"/>
+
+                            <UniformGrid Columns="2" Rows="3">
+                                <TextBlock x:Name="TxtRuleName" Text="Name: ✓ Matches" FontSize="11.5" Foreground="{DynamicResource SubTextBrush}" Margin="0,2"/>
+                                <TextBlock x:Name="TxtRuleCertId" Text="Cert ID: ✓ Matches" FontSize="11.5" Foreground="{DynamicResource SubTextBrush}" Margin="0,2"/>
+                                <TextBlock x:Name="TxtRuleSerial" Text="Serial: ✓ Valid next (001)" FontSize="11.5" Foreground="{DynamicResource SubTextBrush}" Margin="0,2"/>
+                                <TextBlock x:Name="TxtRuleDate" Text="Completed: ✓ Read" FontSize="11.5" Foreground="{DynamicResource SubTextBrush}" Margin="0,2"/>
+                                <TextBlock x:Name="TxtRuleValidUntil" Text="Valid Until: ✓ Calculated" FontSize="11.5" Foreground="{DynamicResource SubTextBrush}" Margin="0,2"/>
+                            </UniformGrid>
+                        </StackPanel>
+                    </Border>
+
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Content="Cancel"
+                                Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                Margin="0,0,10,0"
+                                Click="BtnCloseModal_Click"/>
+                        <Button x:Name="BtnSubmitCertificate"
+                                Content="Submit for Manager Approval"
+                                IsEnabled="False"
+                                Style="{StaticResource PrimaryCyanButtonStyle}"
+                                Click="BtnSubmitCertificate_Click"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

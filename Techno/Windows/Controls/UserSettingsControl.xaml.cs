@@ -16,7 +16,7 @@ namespace Techno.Windows
     public partial class UserSettingsControl : UserControl
     {
         private UserProfile _user = new UserProfile();
-        private readonly PostgresAuthService _authService = new PostgresAuthService();
+        private readonly DatabaseService _db = new DatabaseService();
 
         private static readonly HttpClient _httpClient = new HttpClient();
         private bool _isEditingUsername = false;
@@ -137,7 +137,7 @@ namespace Techno.Windows
                     byte[] imageBytes = File.ReadAllBytes(localPath);
                     string base64String = Convert.ToBase64String(imageBytes);
 
-                    bool updatedInDb = await _authService.UpdateProfilePictureAsync(_user.Id, base64String);
+                    bool updatedInDb = await _db.UpdateProfilePictureAsync(_user.Id, base64String);
 
                     if (updatedInDb)
                     {
@@ -287,13 +287,11 @@ namespace Techno.Windows
 
             while (parent != null)
             {
-                // 1. Collapse the parent overlay grid so clicks pass through freely
                 if (parent is FrameworkElement fe && fe.Name == "UserSettingsOverlay")
                 {
                     fe.Visibility = Visibility.Collapsed;
                 }
 
-                // 2. Clear the settings host container content
                 if (parent is ContentControl host && (host.Name == "UserSettingsHost" || host.Name == "ContentHost"))
                 {
                     host.Content = null;
@@ -326,7 +324,7 @@ namespace Techno.Windows
                 BtnEditUsername.IsEnabled = false;
                 ShowStatus("Saving to PostgreSQL...", isError: false);
 
-                bool success = await _authService.UpdateUsernameAsync(_user.Id, newUsername);
+                bool success = await _db.UpdateUsernameAsync(_user.Id, newUsername);
 
                 if (success)
                 {
