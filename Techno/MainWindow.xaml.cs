@@ -22,11 +22,11 @@ namespace Techno
             var db = new DatabaseService();
 
             // Put the username and password of the mechanic account you want to open
-            var result = await db.AuthenticateUserAsync("thomas.gonzales", "gonzalesthomas123");
+            var result = await db.AuthenticateUserAsync("craxi.concepcion", "concepcioncraxi123");
 
             if (result.Success && result.User != null)
             {
-                NavigateTo(new GuestWindow(result.User));
+                NavigateTo(new AdminWindow(result.User));
             }
             else
             {

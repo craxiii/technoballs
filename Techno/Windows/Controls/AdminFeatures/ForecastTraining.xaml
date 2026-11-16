@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:controls="clr-namespace:Techno.Windows.Controls"
              mc:Ignorable="d" 
              Background="Transparent" 
              d:DesignHeight="850" 
@@ -37,220 +38,400 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <Style x:Key="StatusBadgeButtonStyle" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="BadgeBd"
+                                Padding="10,5"
+                                CornerRadius="6"
+                                Background="{Binding BadgeBgBrush}"
+                                BorderBrush="Transparent"
+                                BorderThickness="1">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="BadgeBd" Property="BorderBrush" Value="{Binding BadgeFgBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Cursor" Value="Arrow"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
 
-    <Grid Margin="16">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
+    <Grid>
+        <!-- MAIN DASHBOARD CONTENT -->
+        <Grid Margin="16">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
 
-        <!-- 1. TOP HEADER & HORIZON SWITCHER BAR -->
-        <Grid Grid.Row="0" Margin="0,0,0,20">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
+            <!-- 1. TOP HEADER & HORIZON SWITCHER BAR -->
+            <Grid Grid.Row="0" Margin="0,0,0,20">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
 
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Ellipse Width="10" Height="10" Fill="#F59E0B" Margin="0,0,10,0"/>
-                <TextBlock Text="Forecast &amp; Training" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource MainTextBrush}" VerticalAlignment="Center"/>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse Width="10" Height="10" Fill="#F59E0B" Margin="0,0,10,0"/>
+                    <TextBlock Text="Forecast &amp; Training" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource MainTextBrush}" VerticalAlignment="Center"/>
 
-                <!-- Horizon Switcher Pill -->
-                <Border Background="{DynamicResource SubContainerBgBrush}" CornerRadius="8" Padding="4" Margin="20,0,0,0">
-                    <StackPanel Orientation="Horizontal">
-                        <Button x:Name="Btn30d" Content="30 days" Style="{StaticResource HorizonToggleButtonStyle}" Tag="Active" Click="BtnHorizon_Click"/>
-                        <Button x:Name="Btn60d" Content="60 days" Style="{StaticResource HorizonToggleButtonStyle}" Click="BtnHorizon_Click"/>
-                        <Button x:Name="Btn90d" Content="90 days" Style="{StaticResource HorizonToggleButtonStyle}" Click="BtnHorizon_Click"/>
-                    </StackPanel>
+                    <!-- Horizon Switcher Pill -->
+                    <Border Background="{DynamicResource SubContainerBgBrush}" CornerRadius="8" Padding="4" Margin="20,0,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="Btn30d" Content="30 days" Style="{StaticResource HorizonToggleButtonStyle}" Tag="Active" Click="BtnHorizon_Click"/>
+                            <Button x:Name="Btn60d" Content="60 days" Style="{StaticResource HorizonToggleButtonStyle}" Click="BtnHorizon_Click"/>
+                            <Button x:Name="Btn90d" Content="90 days" Style="{StaticResource HorizonToggleButtonStyle}" Click="BtnHorizon_Click"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Background="{DynamicResource SubContainerBgBrush}" CornerRadius="6" Padding="12,7" Margin="0,0,10,0">
+                        <TextBlock x:Name="TxtShiftContext" Text="Shift B MNL" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource SubTextBrush}"/>
+                    </Border>
+                    <Border Background="{DynamicResource SubContainerBgBrush}" CornerRadius="6" Padding="12,7">
+                        <TextBlock Text="Licence renewals not counted" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource SubTextBrush}"/>
+                    </Border>
+                </StackPanel>
+            </Grid>
+
+            <!-- 2. DYNAMIC KPI METRIC SUMMARY CARDS -->
+            <Grid Grid.Row="1" Margin="0,0,0,20">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="12"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="12"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="12"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Card 1: Lapsing Within 30 Days -->
+                <Border Grid.Column="0" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1.5" CornerRadius="10" Padding="16">
+                    <Grid>
+                        <StackPanel VerticalAlignment="Top">
+                            <TextBlock Text="LAPSING WITHIN 30 DAYS" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}"/>
+                            <TextBlock x:Name="TxtCount30d" Text="0" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource MainTextBrush}" Margin="0,6,0,0"/>
+                            <TextBlock x:Name="TxtSub30d" Text="No upcoming lapses" FontSize="11" Foreground="{DynamicResource SubTextBrush}" Margin="0,4,0,0"/>
+                        </StackPanel>
+                        <Border HorizontalAlignment="Right" VerticalAlignment="Top" Background="#2E2413" Padding="8,4" CornerRadius="6">
+                            <TextBlock Text="30d" FontSize="11" FontWeight="Bold" Foreground="#F59E0B"/>
+                        </Border>
+                    </Grid>
                 </Border>
-            </StackPanel>
 
-            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                <Border Background="{DynamicResource SubContainerBgBrush}" CornerRadius="6" Padding="12,7" Margin="0,0,10,0">
-                    <TextBlock x:Name="TxtShiftContext" Text="Shift B MNL" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource SubTextBrush}"/>
+                <!-- Card 2: Already Expired -->
+                <Border Grid.Column="2" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1.5" CornerRadius="10" Padding="16">
+                    <Grid>
+                        <StackPanel VerticalAlignment="Top">
+                            <TextBlock Text="ALREADY EXPIRED" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}"/>
+                            <TextBlock x:Name="TxtCountExpired" Text="0" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource MainTextBrush}" Margin="0,6,0,0"/>
+                            <TextBlock x:Name="TxtSubExpired" Text="No expired items" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SubTextBrush}" Margin="0,4,0,0"/>
+                        </StackPanel>
+                        <Border HorizontalAlignment="Right" VerticalAlignment="Top" Background="#3B1E22" Padding="8,4" CornerRadius="6">
+                            <TextBlock Text="Overdue" FontSize="11" FontWeight="Bold" Foreground="#FB7185"/>
+                        </Border>
+                    </Grid>
                 </Border>
-                <Border Background="{DynamicResource SubContainerBgBrush}" CornerRadius="6" Padding="12,7">
-                    <TextBlock Text="Licence renewals not counted" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource SubTextBrush}"/>
+
+                <!-- Card 3: Training Scheduled -->
+                <Border Grid.Column="4" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1.5" CornerRadius="10" Padding="16">
+                    <Grid>
+                        <StackPanel VerticalAlignment="Top">
+                            <TextBlock Text="TRAINING SCHEDULED" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}"/>
+                            <TextBlock x:Name="TxtCountScheduled" Text="0" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource MainTextBrush}" Margin="0,6,0,0"/>
+                            <TextBlock x:Name="TxtSubScheduled" Text="None booked yet" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SubTextBrush}" Margin="0,4,0,0"/>
+                        </StackPanel>
+                        <Border HorizontalAlignment="Right" VerticalAlignment="Top" Background="#064E3B" Padding="8,4" CornerRadius="6">
+                            <TextBlock Text="Booked" FontSize="11" FontWeight="Bold" Foreground="#34D399"/>
+                        </Border>
+                    </Grid>
                 </Border>
-            </StackPanel>
+
+                <!-- Card 4: Unscheduled Actions -->
+                <Border Grid.Column="6" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1.5" CornerRadius="10" Padding="16">
+                    <Grid>
+                        <StackPanel VerticalAlignment="Top">
+                            <TextBlock Text="WITHOUT A TRAINING DATE" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}"/>
+                            <TextBlock x:Name="TxtCountUnscheduled" Text="0" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource MainTextBrush}" Margin="0,6,0,0"/>
+                            <TextBlock Text="Action Required" FontSize="11" FontWeight="Bold" Foreground="#FB7185" Margin="0,4,0,0"/>
+                        </StackPanel>
+                        <Border HorizontalAlignment="Right" VerticalAlignment="Top" Width="24" Height="24" CornerRadius="12" Background="#3B1E22">
+                            <TextBlock Text="!" FontSize="12" FontWeight="Bold" Foreground="#FB7185" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- 3. FORECAST TABLE CONTAINER -->
+            <Border Grid.Row="2" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1.5" CornerRadius="10" Padding="20">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Table Header Controls -->
+                    <Grid Grid.Row="0" Margin="0,0,0,14">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock x:Name="TxtTableTitle" Text="EXPIRED &amp; LAPSING IN THE NEXT 30 DAYS" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource MainTextBrush}"/>
+                            <TextBlock x:Name="TxtTableCountBadge" Text="(0 items)" FontSize="13" FontWeight="Bold" Foreground="#F59E0B" Margin="6,0,0,0"/>
+                            <TextBlock Text="• Click any status badge to schedule" FontSize="11.5" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                        </StackPanel>
+
+                        <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                            <!-- Clickable Approvals Button -->
+                            <Button x:Name="BtnApprovalsHeader" Click="BtnApprovalsHeader_Click" Cursor="Hand" Focusable="False" Margin="0,0,8,0">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border Background="#3B1E22" Padding="10,5" CornerRadius="6">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="Approvals" FontSize="11" FontWeight="Bold" Foreground="#FB7185"/>
+                                                <Border Background="#FB7185" CornerRadius="8" MinWidth="16" Height="16" Padding="4,0" Margin="6,0,0,0">
+                                                    <TextBlock x:Name="TxtPendingApprovalsCount" Text="{Binding PendingApprovalsCount}" FontSize="10" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                            </StackPanel>
+                                        </Border>
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
+
+                            <!-- Clickable Training Catalog Button -->
+                            <Button x:Name="BtnTrainingCatalog" Click="BtnTrainingCatalog_Click" Cursor="Hand" Focusable="False">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="CatalogBtnBd"
+                                                Background="{DynamicResource SubContainerBgBrush}"
+                                                BorderBrush="{DynamicResource DividerBrush}"
+                                                BorderThickness="1"
+                                                Padding="12,5"
+                                                CornerRadius="6">
+                                            <TextBlock Text="Training Catalog" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource MainTextBrush}"/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="CatalogBtnBd" Property="BorderBrush" Value="#F59E0B"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Table Columns Header -->
+                    <Grid Grid.Row="1" Margin="0,6,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="200"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="130"/>
+                            <ColumnDefinition Width="100"/>
+                            <ColumnDefinition Width="180"/>
+                            <ColumnDefinition Width="150"/>
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock Grid.Column="0" Text="PERSON" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}"/>
+                        <TextBlock Grid.Column="1" Text="ITEM THAT EXPIRES" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}"/>
+                        <TextBlock Grid.Column="2" Text="EXPIRES" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}"/>
+                        <TextBlock Grid.Column="3" Text="IN" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}"/>
+                        <TextBlock Grid.Column="4" Text="IMPACT ON ROSTER" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}"/>
+                        <TextBlock Grid.Column="5" Text="TRAINING STATUS" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}" HorizontalAlignment="Right"/>
+                    </Grid>
+
+                    <Rectangle Grid.Row="1" Height="1" Fill="{DynamicResource DividerBrush}" VerticalAlignment="Bottom"/>
+
+                    <!-- Forecast Table Data List -->
+                    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl x:Name="ForecastItemsControl" ItemsSource="{Binding ForecastItems}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1" Padding="0,12">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="200"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="130"/>
+                                                <ColumnDefinition Width="100"/>
+                                                <ColumnDefinition Width="180"/>
+                                                <ColumnDefinition Width="150"/>
+                                            </Grid.ColumnDefinitions>
+
+                                            <!-- Person -->
+                                            <TextBlock Grid.Column="0" Text="{Binding PersonName}" FontWeight="Bold" FontSize="12.5" Foreground="{DynamicResource MainTextBrush}" VerticalAlignment="Center"/>
+
+                                            <!-- Qualification -->
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                                <TextBlock Text="{Binding CertTitle}" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource MainTextBrush}" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text="{Binding CertSubnote}" FontSize="10.5" Foreground="#FB7185" FontWeight="SemiBold" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+
+                                            <!-- Expiry Date -->
+                                            <TextBlock Grid.Column="2" Text="{Binding ExpiryDateText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource MainTextBrush}" VerticalAlignment="Center"/>
+
+                                            <!-- Days Left / Overdue -->
+                                            <TextBlock Grid.Column="3" Text="{Binding DaysLeftText}" FontSize="12" FontWeight="Bold" Foreground="#FB7185" VerticalAlignment="Center"/>
+
+                                            <!-- Roster Impact -->
+                                            <TextBlock Grid.Column="4" Text="{Binding RosterImpactText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center"/>
+
+                                            <!-- Clickable Training Status Badge -->
+                                            <Button Grid.Column="5"
+                                                    HorizontalAlignment="Right"
+                                                    VerticalAlignment="Center"
+                                                    IsEnabled="{Binding CanSchedule}"
+                                                    Style="{StaticResource StatusBadgeButtonStyle}"
+                                                    Click="BtnStatusBadge_Click"
+                                                    ToolTip="Click to schedule or update training date">
+                                                <TextBlock Text="{Binding StatusBadgeText}" FontSize="11" FontWeight="Bold" Foreground="{Binding BadgeFgBrush}"/>
+                                            </Button>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
         </Grid>
 
-        <!-- 2. DYNAMIC KPI METRIC SUMMARY CARDS -->
-        <Grid Grid.Row="1" Margin="0,0,0,20">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="12"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="12"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="12"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-
-            <!-- Card 1: Lapsing Within 30 Days -->
-            <Border Grid.Column="0" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1.5" CornerRadius="10" Padding="16">
-                <Grid>
-                    <StackPanel VerticalAlignment="Top">
-                        <TextBlock Text="LAPSING WITHIN 30 DAYS" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}"/>
-                        <TextBlock x:Name="TxtCount30d" Text="0" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource MainTextBrush}" Margin="0,6,0,0"/>
-                        <TextBlock x:Name="TxtSub30d" Text="No upcoming lapses" FontSize="11" Foreground="{DynamicResource SubTextBrush}" Margin="0,4,0,0"/>
-                    </StackPanel>
-                    <Border HorizontalAlignment="Right" VerticalAlignment="Top" Background="#2E2413" Padding="8,4" CornerRadius="6">
-                        <TextBlock Text="30d" FontSize="11" FontWeight="Bold" Foreground="#F59E0B"/>
-                    </Border>
-                </Grid>
-            </Border>
-
-            <!-- Card 2: Already Expired (Replacement 1) -->
-            <Border Grid.Column="2" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1.5" CornerRadius="10" Padding="16">
-                <Grid>
-                    <StackPanel VerticalAlignment="Top">
-                        <TextBlock Text="ALREADY EXPIRED" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}"/>
-                        <TextBlock x:Name="TxtCountExpired" Text="0" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource MainTextBrush}" Margin="0,6,0,0"/>
-                        <TextBlock x:Name="TxtSubExpired" Text="No expired items" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SubTextBrush}" Margin="0,4,0,0"/>
-                    </StackPanel>
-                    <Border HorizontalAlignment="Right" VerticalAlignment="Top" Background="#3B1E22" Padding="8,4" CornerRadius="6">
-                        <TextBlock Text="Overdue" FontSize="11" FontWeight="Bold" Foreground="#FB7185"/>
-                    </Border>
-                </Grid>
-            </Border>
-
-            <!-- Card 3: Training Scheduled (Replacement 2) -->
-            <Border Grid.Column="4" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1.5" CornerRadius="10" Padding="16">
-                <Grid>
-                    <StackPanel VerticalAlignment="Top">
-                        <TextBlock Text="TRAINING SCHEDULED" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}"/>
-                        <TextBlock x:Name="TxtCountScheduled" Text="0" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource MainTextBrush}" Margin="0,6,0,0"/>
-                        <TextBlock x:Name="TxtSubScheduled" Text="None booked yet" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SubTextBrush}" Margin="0,4,0,0"/>
-                    </StackPanel>
-                    <Border HorizontalAlignment="Right" VerticalAlignment="Top" Background="#064E3B" Padding="8,4" CornerRadius="6">
-                        <TextBlock Text="Booked" FontSize="11" FontWeight="Bold" Foreground="#34D399"/>
-                    </Border>
-                </Grid>
-            </Border>
-
-            <!-- Card 4: Unscheduled Actions -->
-            <Border Grid.Column="6" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1.5" CornerRadius="10" Padding="16">
-                <Grid>
-                    <StackPanel VerticalAlignment="Top">
-                        <TextBlock Text="WITHOUT A TRAINING DATE" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}"/>
-                        <TextBlock x:Name="TxtCountUnscheduled" Text="0" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource MainTextBrush}" Margin="0,6,0,0"/>
-                        <TextBlock Text="Action Required" FontSize="11" FontWeight="Bold" Foreground="#FB7185" Margin="0,4,0,0"/>
-                    </StackPanel>
-                    <Border HorizontalAlignment="Right" VerticalAlignment="Top" Width="24" Height="24" CornerRadius="12" Background="#3B1E22">
-                        <TextBlock Text="!" FontSize="12" FontWeight="Bold" Foreground="#FB7185" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
-                </Grid>
-            </Border>
-        </Grid>
-
-        <!-- 3. FORECAST TABLE CONTAINER -->
-        <Border Grid.Row="2" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1.5" CornerRadius="10" Padding="20">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*"/>
-                </Grid.RowDefinitions>
-
-                <!-- Table Header Controls -->
-                <Grid Grid.Row="0" Margin="0,0,0,14">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock x:Name="TxtTableTitle" Text="EXPIRED &amp; LAPSING IN THE NEXT 30 DAYS" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource MainTextBrush}"/>
-                        <TextBlock x:Name="TxtTableCountBadge" Text="(0 items)" FontSize="13" FontWeight="Bold" Foreground="#F59E0B" Margin="6,0,0,0"/>
-                    </StackPanel>
-
-                    <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
-                        <!-- Clickable Approvals Button -->
-                        <Button x:Name="BtnApprovalsHeader" Click="BtnApprovalsHeader_Click" Cursor="Hand" Focusable="False" Margin="0,0,8,0">
+        <!-- SCHEDULE TRAINING POPUP MODAL -->
+        <Grid x:Name="ScheduleModalOverlay"
+              Visibility="Collapsed"
+              Background="#AA070B14"
+              MouseDown="ScheduleModalOverlay_MouseDown">
+            <Border Background="{DynamicResource CardBgBrush}"
+                    BorderBrush="{DynamicResource DividerBrush}"
+                    BorderThickness="1.5"
+                    CornerRadius="12"
+                    Width="440"
+                    Padding="24"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    MouseDown="ScheduleModalCard_MouseDown">
+                <StackPanel>
+                    <!-- Modal Header -->
+                    <Grid Margin="0,0,0,14">
+                        <StackPanel>
+                            <TextBlock Text="SCHEDULE RECURRENT TRAINING" FontSize="10.5" FontWeight="Bold" Foreground="#F59E0B"/>
+                            <TextBlock x:Name="TxtModalPersonName" Text="Eduardo Garcia" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource MainTextBrush}" Margin="0,4,0,0"/>
+                        </StackPanel>
+                        <Button HorizontalAlignment="Right" VerticalAlignment="Top" Click="BtnCloseScheduleModal_Click" Cursor="Hand" Focusable="False">
                             <Button.Template>
                                 <ControlTemplate TargetType="Button">
-                                    <Border Background="#3B1E22" Padding="10,5" CornerRadius="6">
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="Approvals" FontSize="11" FontWeight="Bold" Foreground="#FB7185"/>
-                                            <Border Background="#FB7185" CornerRadius="8" MinWidth="16" Height="16" Padding="4,0" Margin="6,0,0,0">
-                                                <TextBlock x:Name="TxtPendingApprovalsCount" Text="{Binding PendingApprovalsCount}" FontSize="10" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                            </Border>
-                                        </StackPanel>
+                                    <Border Background="{DynamicResource SubContainerBgBrush}" Width="28" Height="28" CornerRadius="6">
+                                        <TextBlock Text="✕" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+                    </Grid>
+
+                    <!-- Course, Expiry & Catalog Duration Summary Box -->
+                    <Border Background="{DynamicResource SubContainerBgBrush}" CornerRadius="8" Padding="12" Margin="0,0,0,16">
+                        <StackPanel>
+                            <TextBlock x:Name="TxtModalCertTitle" Text="Level 1 – Aircraft General Familiarization" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource MainTextBrush}" TextWrapping="Wrap"/>
+                            <Grid Margin="0,6,0,0">
+                                <TextBlock x:Name="TxtModalExpiryInfo" Text="Expires: 31 Oct 2026 (16d overdue)" FontSize="11.5" FontWeight="SemiBold" Foreground="#FB7185" VerticalAlignment="Center"/>
+                                <Border HorizontalAlignment="Right" Background="#2E2413" Padding="8,3" CornerRadius="5">
+                                    <TextBlock x:Name="TxtModalDurationInfo" Text="2 days (catalog)" FontSize="10.5" FontWeight="Bold" Foreground="#F59E0B"/>
+                                </Border>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Training Start Date Input -->
+                    <StackPanel Margin="0,0,0,14">
+                        <TextBlock Text="TRAINING START DATE" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}" Margin="0,0,0,6"/>
+                        <DatePicker x:Name="DpTrainingStartDate"
+                                    Height="36"
+                                    FontSize="12.5"
+                                    VerticalContentAlignment="Center"
+                                    SelectedDateChanged="DpTrainingStartDate_SelectedDateChanged"/>
+                    </StackPanel>
+
+                    <!-- Roster Shift Impact Notice -->
+                    <Border Background="#0C2D48" BorderBrush="#1E4976" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,20">
+                        <StackPanel>
+                            <TextBlock Text="ROSTER &amp; SCHEDULE IMPACT" FontSize="10" FontWeight="Bold" Foreground="#38BDF8"/>
+                            <TextBlock x:Name="TxtModalShiftImpactPreview"
+                                       Text="Checking rostered shifts..."
+                                       FontSize="11.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="#E2E8F0"
+                                       TextWrapping="Wrap"
+                                       Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Action Buttons -->
+                    <Grid>
+                        <Button x:Name="BtnUnscheduleTraining"
+                                Content="Unschedule"
+                                HorizontalAlignment="Left"
+                                Click="BtnUnscheduleTraining_Click"
+                                Cursor="Hand"
+                                Focusable="False"
+                                Visibility="Collapsed">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border Background="#3B1E22" Padding="14,9" CornerRadius="6">
+                                        <TextBlock Text="{TemplateBinding Content}" FontSize="12" FontWeight="Bold" Foreground="#FB7185"/>
                                     </Border>
                                 </ControlTemplate>
                             </Button.Template>
                         </Button>
 
-                        <Border Background="{DynamicResource SubContainerBgBrush}" Padding="12,5" CornerRadius="6">
-                            <TextBlock Text="Training Catalog" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource MainTextBrush}"/>
-                        </Border>
-                    </StackPanel>
-                </Grid>
-
-                <!-- Table Columns Header -->
-                <Grid Grid.Row="1" Margin="0,6,0,10">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="200"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="130"/>
-                        <ColumnDefinition Width="100"/>
-                        <ColumnDefinition Width="180"/>
-                        <ColumnDefinition Width="140"/>
-                    </Grid.ColumnDefinitions>
-
-                    <TextBlock Grid.Column="0" Text="PERSON" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}"/>
-                    <TextBlock Grid.Column="1" Text="ITEM THAT EXPIRES" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}"/>
-                    <TextBlock Grid.Column="2" Text="EXPIRES" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}"/>
-                    <TextBlock Grid.Column="3" Text="IN" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}"/>
-                    <TextBlock Grid.Column="4" Text="IMPACT ON ROSTER" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}"/>
-                    <TextBlock Grid.Column="5" Text="TRAINING STATUS" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}" HorizontalAlignment="Right"/>
-                </Grid>
-
-                <Rectangle Grid.Row="1" Height="1" Fill="{DynamicResource DividerBrush}" VerticalAlignment="Bottom"/>
-
-                <!-- Forecast Table Data List -->
-                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <ItemsControl x:Name="ForecastItemsControl" ItemsSource="{Binding ForecastItems}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1" Padding="0,12">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="200"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="130"/>
-                                            <ColumnDefinition Width="100"/>
-                                            <ColumnDefinition Width="180"/>
-                                            <ColumnDefinition Width="140"/>
-                                        </Grid.ColumnDefinitions>
-
-                                        <!-- Person -->
-                                        <TextBlock Grid.Column="0" Text="{Binding PersonName}" FontWeight="Bold" FontSize="12.5" Foreground="{DynamicResource MainTextBrush}" VerticalAlignment="Center"/>
-
-                                        <!-- Qualification -->
-                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                                            <TextBlock Text="{Binding CertTitle}" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource MainTextBrush}" TextTrimming="CharacterEllipsis"/>
-                                            <TextBlock Text="{Binding CertSubnote}" FontSize="10.5" Foreground="#FB7185" FontWeight="SemiBold" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
-                                        </StackPanel>
-
-                                        <!-- Expiry Date -->
-                                        <TextBlock Grid.Column="2" Text="{Binding ExpiryDateText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource MainTextBrush}" VerticalAlignment="Center"/>
-
-                                        <!-- Days Left / Overdue -->
-                                        <TextBlock Grid.Column="3" Text="{Binding DaysLeftText}" FontSize="12" FontWeight="Bold" Foreground="#FB7185" VerticalAlignment="Center"/>
-
-                                        <!-- Roster Impact -->
-                                        <TextBlock Grid.Column="4" Text="{Binding RosterImpactText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center"/>
-
-                                        <!-- Training Status Badge -->
-                                        <Border Grid.Column="5" HorizontalAlignment="Right" VerticalAlignment="Center" Padding="10,5" CornerRadius="6" Background="{Binding BadgeBgBrush}">
-                                            <TextBlock Text="{Binding StatusBadgeText}" FontSize="11" FontWeight="Bold" Foreground="{Binding BadgeFgBrush}"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Content="Cancel"
+                                    Click="BtnCloseScheduleModal_Click"
+                                    Cursor="Hand"
+                                    Focusable="False"
+                                    Margin="0,0,8,0">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border Background="{DynamicResource SubContainerBgBrush}" Padding="14,9" CornerRadius="6">
+                                            <TextBlock Text="{TemplateBinding Content}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource SubTextBrush}"/>
                                         </Border>
-                                    </Grid>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
-            </Grid>
-        </Border>
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
+
+                            <Button x:Name="BtnConfirmSchedule"
+                                    Content="Confirm &amp; Book"
+                                    Click="BtnConfirmSchedule_Click"
+                                    Cursor="Hand"
+                                    Focusable="False">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border Background="#065F46" Padding="16,9" CornerRadius="6">
+                                            <TextBlock Text="{TemplateBinding Content}" FontSize="12" FontWeight="Bold" Foreground="#34D399"/>
+                                        </Border>
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- TRAINING CATALOG MODAL (EDITABLE FOR ADMIN) -->
+        <!-- TRAINING CATALOG MODAL -->
+        <controls:TrainingCatalogModal x:Name="CatalogModal"/>
+        
     </Grid>
 </UserControl>

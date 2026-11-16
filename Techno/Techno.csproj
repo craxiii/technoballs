@@ -74,6 +74,9 @@
 			<AutoGen>True</AutoGen>
 			<DependentUpon>Settings.settings</DependentUpon>
 		</Compile>
+		<Compile Update="Windows\Controls\GuestFeatures\RequestTraining.xaml.cs">
+		  <Generator>MSBuild:Compile</Generator>
+		</Compile>
 		<Compile Update="Windows\Controls\GuestFeatures\Certificates.xaml.cs">
 			<Generator>MSBuild:Compile</Generator>
 		</Compile>

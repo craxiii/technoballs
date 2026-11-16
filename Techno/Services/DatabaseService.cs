@@ -17,13 +17,64 @@ namespace Techno.Services
 
     public record ForecastRawRecord(
         int UserId,
+        int QualificationId,
         string PersonName,
         string CertTitle,
         string CertSubnote,
         DateTime ExpiryDate,
         int ShiftImpact,
         string StatusText,
-        DateTime? TrainingDate);
+        DateTime? TrainingDate,
+        int DurationDays);
+
+    public class TrainingCatalogRuleItem
+    {
+        public int Id { get; set; }
+        public string Code { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public int ExpirationDays { get; set; } = 730;
+        public int DurationDays { get; set; } = 2;
+        public string Description { get; set; } = string.Empty;
+        public string RequiredRoles { get; set; } = "All Technical Staff";
+        public List<string> RoleCodes { get; set; } = new();
+
+        public bool IsExternalLicence =>
+            Name.Contains("licence", StringComparison.OrdinalIgnoreCase)
+            || Name.Contains("license", StringComparison.OrdinalIgnoreCase)
+            || Name.Contains("caap", StringComparison.OrdinalIgnoreCase)
+            || Code.Contains("caap", StringComparison.OrdinalIgnoreCase);
+
+        public string CategoryLabel => IsExternalLicence ? "CAAP Licence" : "Internal";
+
+        public string ValidityDisplay
+        {
+            get
+            {
+                if (ExpirationDays <= 0) return "No expiry";
+                if (ExpirationDays % 365 == 0)
+                {
+                    int years = ExpirationDays / 365;
+                    return $"{years} yr{(years == 1 ? "" : "s")} ({ExpirationDays}d)";
+                }
+                if (ExpirationDays % 30 == 0)
+                {
+                    int months = ExpirationDays / 30;
+                    return $"{months} mo{(months == 1 ? "" : "s")} ({ExpirationDays}d)";
+                }
+                return $"{ExpirationDays} days";
+            }
+        }
+
+        public string DurationDisplay => IsExternalLicence
+            ? "CAAP Renewal"
+            : $"{DurationDays} day{(DurationDays == 1 ? "" : "s")}";
+
+        public string SubnoteDisplay => !string.IsNullOrWhiteSpace(Description)
+            ? Description.Trim()
+            : IsExternalLicence
+                ? "External renewal with CAAP (not booked internally)"
+                : string.Empty;
+    }
 
     public class MechanicShiftItem
     {
@@ -37,6 +88,7 @@ namespace Techno.Services
             "Morning" => "06:00 AM – 02:00 PM",
             "Afternoon" => "02:00 PM – 10:00 PM",
             "Night" => "10:00 PM – 06:00 AM",
+            "Training" => "Scheduled Recurrent Training",
             _ => "Scheduled Rest Day"
         };
         public bool IsWorkingShift => !ShiftType.Equals("Off", StringComparison.OrdinalIgnoreCase);
@@ -51,6 +103,110 @@ namespace Techno.Services
         public string Name { get; set; } = string.Empty;
         public int ExpirationDays { get; set; } = 730;
         public string DisplayLabel => $"{Code} — {Name}";
+    }
+
+    public class TrainingCourseOptionItem
+    {
+        public int QualificationId { get; set; }
+        public string Code { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public int DurationDays { get; set; } = 2;
+        public DateTime ExpiryDate { get; set; }
+        public int DaysLeft { get; set; }
+
+        public string DisplayText
+        {
+            get
+            {
+                if (DaysLeft < 0)
+                    return $"{Code} – {Name} ({Math.Abs(DaysLeft)} days overdue)";
+                if (DaysLeft == 0)
+                    return $"{Code} – {Name} (Expires today)";
+                return $"{Code} – {Name} ({DaysLeft} day{(DaysLeft == 1 ? "" : "s")} left)";
+            }
+        }
+
+        public override string ToString() => DisplayText;
+    }
+
+    public class MechanicTrainingRequestRow
+    {
+        public int Id { get; set; }
+        public int QualificationId { get; set; }
+        public string Code { get; set; } = string.Empty;
+        public string CourseName { get; set; } = string.Empty;
+        public DateTime PreferredStartDate { get; set; }
+        public int DurationDays { get; set; } = 2;
+        public int AffectedShiftsCount { get; set; }
+        public string Status { get; set; } = "PENDING";
+        public string? ReviewerNote { get; set; }
+        public DateTime SubmittedAt { get; set; }
+        public DateTime? ReviewedAt { get; set; }
+
+        public string MetaSuffix => $" ({Code}, {PreferredStartDate:dd MMM yyyy})";
+        public bool HasReviewerNote => !string.IsNullOrWhiteSpace(ReviewerNote);
+        public bool IsPending => Status.Equals("PENDING", StringComparison.OrdinalIgnoreCase);
+
+        public DateTime EndDate => PreferredStartDate.AddDays(Math.Max(1, DurationDays) - 1);
+        public string CourseHeader => $"{Code} — {CourseName}";
+        public string DateRangeText => DurationDays <= 1
+            ? $"{PreferredStartDate:dd MMM yyyy}"
+            : $"{PreferredStartDate:dd MMM yyyy} – {EndDate:dd MMM yyyy}";
+        public string DurationText => $"{DurationDays} day{(DurationDays == 1 ? "" : "s")}";
+        public string SubmittedAtText => SubmittedAt.ToString("dd MMM yyyy, hh:mm tt");
+        public string ReviewedAtText => ReviewedAt.HasValue
+            ? ReviewedAt.Value.ToString("dd MMM yyyy, hh:mm tt")
+            : "Awaiting manager review";
+
+        public string ShiftImpactDetailText => Status.ToUpperInvariant() switch
+        {
+            "APPROVED" => $"{AffectedShiftsCount} rostered shift{(AffectedShiftsCount == 1 ? "" : "s")} changed to Training",
+            "REJECTED" => "No roster shifts were modified",
+            _ => $"{AffectedShiftsCount} rostered shift{(AffectedShiftsCount == 1 ? "" : "s")} will change to Training upon approval"
+        };
+
+        public string DecisionNoteDisplay => !string.IsNullOrWhiteSpace(ReviewerNote)
+            ? ReviewerNote!
+            : Status.ToUpperInvariant() switch
+            {
+                "APPROVED" => "Approved by manager and added to your training schedule.",
+                "REJECTED" => "Declined by manager.",
+                _ => "Awaiting manager review and training date confirmation."
+            };
+    }
+
+    public class PendingTrainingRequestItem
+    {
+        public int RequestId { get; set; }
+        public int UserId { get; set; }
+        public string MechanicName { get; set; } = string.Empty;
+        public string EmployeeCode { get; set; } = string.Empty;
+        public string PrimaryRole { get; set; } = "AMT";
+        public int QualificationId { get; set; }
+        public string CourseCode { get; set; } = string.Empty;
+        public string CourseName { get; set; } = string.Empty;
+        public int DurationDays { get; set; } = 2;
+        public DateTime PreferredStartDate { get; set; }
+        public DateTime SubmittedAt { get; set; }
+        public DateTime? CurrentExpiryDate { get; set; }
+        public int AffectedShiftsCount { get; set; }
+
+        public string LeftSubline => $"{CourseCode} • Requested {SubmittedAt:dd MMM}";
+        public string HeaderSubline => $"{CourseName} ({CourseCode}) • {EmployeeCode} • {PrimaryRole}";
+        public string SubmittedFullText => $"Requested on {SubmittedAt:dd MMM yyyy}";
+        public string DurationText => $"{DurationDays} day{(DurationDays == 1 ? "" : "s")}";
+        public string ShiftImpactText => $"{AffectedShiftsCount} rostered shift{(AffectedShiftsCount == 1 ? "" : "s")} will change to Training";
+        public string ExpiryContextText
+        {
+            get
+            {
+                if (!CurrentExpiryDate.HasValue) return "No expiry date recorded";
+                int days = (CurrentExpiryDate.Value.Date - DateTime.Today).Days;
+                return days < 0
+                    ? $"Expired on {CurrentExpiryDate.Value:dd MMM yyyy} ({Math.Abs(days)}d overdue)"
+                    : $"Expires on {CurrentExpiryDate.Value:dd MMM yyyy} ({days}d left)";
+            }
+        }
     }
 
     public class MechanicCertificateRow
@@ -144,6 +300,7 @@ namespace Techno.Services
     {
         private readonly string _connectionString;
         private HashSet<(string Table, string Column)>? _schemaColumns;
+        private bool _trainingSchemaEnsured;
 
         public DatabaseService()
         {
@@ -180,6 +337,45 @@ namespace Techno.Services
             }
 
             _schemaColumns = cols;
+        }
+
+        private async Task EnsureTrainingSchemaAsync(NpgsqlConnection conn)
+        {
+            if (_trainingSchemaEnsured) return;
+
+            try
+            {
+                const string sql = @"
+                    ALTER TABLE public.qualification_catalog
+                        ADD COLUMN IF NOT EXISTS duration_days INT NOT NULL DEFAULT 2,
+                        ADD COLUMN IF NOT EXISTS description TEXT;
+
+                    ALTER TABLE public.user_qualifications
+                        ADD COLUMN IF NOT EXISTS training_status VARCHAR(50) DEFAULT 'Not scheduled',
+                        ADD COLUMN IF NOT EXISTS training_date DATE;
+
+                    CREATE TABLE IF NOT EXISTS public.training_requests (
+                        id SERIAL PRIMARY KEY,
+                        user_id INT NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+                        qualification_id INT NOT NULL REFERENCES public.qualification_catalog(id) ON DELETE CASCADE,
+                        preferred_start_date DATE NOT NULL,
+                        duration_days INT NOT NULL DEFAULT 2,
+                        affected_shifts_count INT NOT NULL DEFAULT 0,
+                        status VARCHAR(30) NOT NULL DEFAULT 'PENDING',
+                        reviewer_note TEXT,
+                        submitted_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        reviewed_at TIMESTAMP
+                    );";
+
+                await using var cmd = new NpgsqlCommand(sql, conn);
+                await cmd.ExecuteNonQueryAsync();
+                _trainingSchemaEnsured = true;
+                _schemaColumns = null;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[EnsureTrainingSchema Warning]: {ex.Message}");
+            }
         }
 
         private bool HasColumn(string table, string column) =>
@@ -222,22 +418,70 @@ namespace Techno.Services
                    "ELSE 'All authorizations lapse' END";
         }
 
-        private string GetTrainingStatusExpr()
-        {
-            if (HasColumn("user_qualifications", "training_status"))
-                return "COALESCE(NULLIF(uq.training_status, ''), uq.status, 'Not scheduled')";
-            if (HasColumn("user_qualifications", "status"))
-                return "COALESCE(NULLIF(uq.status, ''), 'Not scheduled')";
-            return "'Not scheduled'";
-        }
+        #endregion
 
-        private string GetTrainingDateExpr()
+        #region Training Catalog Rules (Read-Only Reference)
+
+        public async Task<List<TrainingCatalogRuleItem>> GetTrainingCatalogRulesAsync()
         {
-            if (HasColumn("user_qualifications", "training_date"))
-                return "uq.training_date";
-            if (HasColumn("user_qualifications", "scheduled_date"))
-                return "uq.scheduled_date";
-            return "NULL::date";
+            var items = new List<TrainingCatalogRuleItem>();
+
+            await using var conn = CreateConnection();
+            await conn.OpenAsync();
+            await EnsureTrainingSchemaAsync(conn);
+            await EnsureSchemaLoadedAsync(conn);
+
+            bool hasRoleReq = HasTable("role_requirements")
+                              && HasColumn("role_requirements", "role_code")
+                              && HasColumn("role_requirements", "qualification_id");
+
+            string rolesExpr = hasRoleReq
+                ? @"COALESCE((
+                        SELECT STRING_AGG(DISTINCT UPPER(rr.role_code), ', ' ORDER BY UPPER(rr.role_code))
+                        FROM public.role_requirements rr
+                        WHERE rr.qualification_id = qc.id
+                          AND COALESCE(rr.is_required, true) = true
+                    ), 'All Roles')"
+                : "'All Roles'";
+
+            string sql = $@"
+                SELECT 
+                    qc.id,
+                    COALESCE(qc.code, 'CERT-' || qc.id::text) AS code,
+                    COALESCE(qc.name, qc.code, 'Qualification #' || qc.id::text) AS name,
+                    COALESCE(qc.expiration_days, 730) AS expiration_days,
+                    COALESCE(qc.duration_days, 2) AS duration_days,
+                    COALESCE(qc.description, '') AS description,
+                    {rolesExpr} AS required_roles
+                FROM public.qualification_catalog qc
+                ORDER BY qc.id ASC;";
+
+            await using var cmd = new NpgsqlCommand(sql, conn);
+            await using var reader = await cmd.ExecuteReaderAsync();
+
+            while (await reader.ReadAsync())
+            {
+                string rolesRaw = reader.IsDBNull(6) ? "All Roles" : reader.GetString(6);
+                var roleList = rolesRaw
+                    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Where(r => !r.Equals("All Roles", StringComparison.OrdinalIgnoreCase))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                items.Add(new TrainingCatalogRuleItem
+                {
+                    Id = reader.GetInt32(0),
+                    Code = reader.GetString(1),
+                    Name = reader.GetString(2),
+                    ExpirationDays = Math.Max(0, Convert.ToInt32(reader.GetValue(3))),
+                    DurationDays = Math.Max(1, Convert.ToInt32(reader.GetValue(4))),
+                    Description = reader.IsDBNull(5) ? string.Empty : reader.GetString(5),
+                    RequiredRoles = rolesRaw,
+                    RoleCodes = roleList
+                });
+            }
+
+            return items;
         }
 
         #endregion
@@ -527,6 +771,633 @@ namespace Techno.Services
             await transaction.CommitAsync();
         }
 
+        public async Task<(int AffectedShifts, string CourseCode)> BookRecertificationTrainingAsync(
+            int userId,
+            string? certCode,
+            DateTime startDate,
+            int durationDays = 2)
+        {
+            await using var conn = CreateConnection();
+            await conn.OpenAsync();
+            await EnsureTrainingSchemaAsync(conn);
+            await EnsureSchemaLoadedAsync(conn);
+            await using var tx = await conn.BeginTransactionAsync();
+
+            int targetQualId = 0;
+            string resolvedCode = certCode ?? "RECERT";
+
+            if (!string.IsNullOrWhiteSpace(certCode))
+            {
+                const string findByCodeSql = @"
+                    SELECT uq.qualification_id, COALESCE(qc.code, @certCode)
+                    FROM public.user_qualifications uq
+                    JOIN public.qualification_catalog qc ON qc.id = uq.qualification_id
+                    WHERE uq.user_id = @userId
+                      AND (UPPER(qc.code) = UPPER(@certCode) OR UPPER(qc.name) = UPPER(@certCode))
+                    LIMIT 1;";
+
+                await using var codeCmd = new NpgsqlCommand(findByCodeSql, conn, tx);
+                codeCmd.Parameters.AddWithValue("userId", userId);
+                codeCmd.Parameters.AddWithValue("certCode", certCode.Trim());
+
+                await using var rdr = await codeCmd.ExecuteReaderAsync();
+                if (await rdr.ReadAsync())
+                {
+                    targetQualId = rdr.GetInt32(0);
+                    resolvedCode = rdr.GetString(1);
+                }
+            }
+
+            if (targetQualId <= 0)
+            {
+                const string fallbackQualSql = @"
+                    SELECT uq.qualification_id, COALESCE(qc.code, 'RECERT')
+                    FROM public.user_qualifications uq
+                    LEFT JOIN public.qualification_catalog qc ON qc.id = uq.qualification_id
+                    WHERE uq.user_id = @userId
+                      AND uq.expiration_date IS NOT NULL
+                    ORDER BY
+                        CASE WHEN COALESCE(qc.name, '') ILIKE '%licence%' OR COALESCE(qc.name, '') ILIKE '%license%' THEN 1 ELSE 0 END ASC,
+                        uq.expiration_date ASC
+                    LIMIT 1;";
+
+                await using var fbCmd = new NpgsqlCommand(fallbackQualSql, conn, tx);
+                fbCmd.Parameters.AddWithValue("userId", userId);
+
+                await using var rdr = await fbCmd.ExecuteReaderAsync();
+                if (!await rdr.ReadAsync())
+                {
+                    throw new InvalidOperationException("No expiring or expired qualification record found for this mechanic.");
+                }
+
+                targetQualId = rdr.GetInt32(0);
+                resolvedCode = rdr.GetString(1);
+            }
+
+            int affectedShifts = 0;
+            DateTime endDate = startDate.Date.AddDays(Math.Max(1, durationDays) - 1);
+
+            if (HasTable("roster_assignments"))
+            {
+                const string updateRosterSql = @"
+                    UPDATE public.roster_assignments
+                    SET shift_type = 'Training',
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE user_id = @userId
+                      AND work_date BETWEEN @startDate AND @endDate
+                      AND COALESCE(shift_type, 'Off') NOT IN ('Off', 'Training');";
+
+                await using var rosterCmd = new NpgsqlCommand(updateRosterSql, conn, tx);
+                rosterCmd.Parameters.AddWithValue("userId", userId);
+                rosterCmd.Parameters.AddWithValue("startDate", startDate.Date);
+                rosterCmd.Parameters.AddWithValue("endDate", endDate);
+                affectedShifts = await rosterCmd.ExecuteNonQueryAsync();
+            }
+
+            const string updatePendingSql = @"
+                UPDATE public.training_requests
+                SET preferred_start_date = @startDate,
+                    duration_days = @durationDays,
+                    affected_shifts_count = @affectedShifts,
+                    status = 'APPROVED',
+                    reviewer_note = 'Booked directly from Roster Planning',
+                    reviewed_at = CURRENT_TIMESTAMP
+                WHERE id = (
+                    SELECT id FROM public.training_requests
+                    WHERE user_id = @userId
+                      AND qualification_id = @qualId
+                      AND UPPER(status) = 'PENDING'
+                    ORDER BY submitted_at DESC
+                    LIMIT 1
+                );";
+
+            int updatedRows;
+            await using (var updCmd = new NpgsqlCommand(updatePendingSql, conn, tx))
+            {
+                updCmd.Parameters.AddWithValue("userId", userId);
+                updCmd.Parameters.AddWithValue("qualId", targetQualId);
+                updCmd.Parameters.AddWithValue("startDate", startDate.Date);
+                updCmd.Parameters.AddWithValue("durationDays", durationDays);
+                updCmd.Parameters.AddWithValue("affectedShifts", affectedShifts);
+                updatedRows = await updCmd.ExecuteNonQueryAsync();
+            }
+
+            if (updatedRows == 0)
+            {
+                const string insertSql = @"
+                    INSERT INTO public.training_requests (
+                        user_id, qualification_id, preferred_start_date, duration_days,
+                        affected_shifts_count, status, reviewer_note, submitted_at, reviewed_at
+                    )
+                    VALUES (
+                        @userId, @qualId, @startDate, @durationDays,
+                        @affectedShifts, 'APPROVED', 'Booked directly from Roster Planning',
+                        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+                    );";
+
+                await using var insCmd = new NpgsqlCommand(insertSql, conn, tx);
+                insCmd.Parameters.AddWithValue("userId", userId);
+                insCmd.Parameters.AddWithValue("qualId", targetQualId);
+                insCmd.Parameters.AddWithValue("startDate", startDate.Date);
+                insCmd.Parameters.AddWithValue("durationDays", durationDays);
+                insCmd.Parameters.AddWithValue("affectedShifts", affectedShifts);
+                await insCmd.ExecuteNonQueryAsync();
+            }
+
+            const string syncQualSql = @"
+                UPDATE public.user_qualifications
+                SET training_status = 'Scheduled',
+                    training_date = @startDate
+                WHERE user_id = @userId
+                  AND qualification_id = @qualId;";
+
+            await using (var qualCmd = new NpgsqlCommand(syncQualSql, conn, tx))
+            {
+                qualCmd.Parameters.AddWithValue("userId", userId);
+                qualCmd.Parameters.AddWithValue("qualId", targetQualId);
+                qualCmd.Parameters.AddWithValue("startDate", startDate.Date);
+                await qualCmd.ExecuteNonQueryAsync();
+            }
+
+            await tx.CommitAsync();
+            return (affectedShifts, resolvedCode);
+        }
+
+        public async Task<HashSet<int>> GetQualifiedNcsReplacementUserIdsAsync(string targetRole, DateTime shiftDate)
+        {
+            var qualifiedIds = new HashSet<int>();
+
+            await using var conn = CreateConnection();
+            await conn.OpenAsync();
+            await EnsureSchemaLoadedAsync(conn);
+
+            bool hasRoleReqTable = HasTable("role_requirements")
+                                   && HasColumn("role_requirements", "role_code")
+                                   && HasColumn("role_requirements", "qualification_id");
+
+            string reqCheckClause = hasRoleReqTable
+                ? @"AND NOT EXISTS (
+                        SELECT 1
+                        FROM public.role_requirements rr
+                        WHERE UPPER(rr.role_code) = UPPER(@targetRole)
+                          AND COALESCE(rr.is_required, true) = true
+                          AND NOT EXISTS (
+                              SELECT 1
+                              FROM public.user_qualifications uq
+                              WHERE uq.user_id = u.id
+                                AND uq.qualification_id = rr.qualification_id
+                                AND uq.expiration_date IS NOT NULL
+                                AND uq.expiration_date > @shiftDate
+                          )
+                    )"
+                : string.Empty;
+
+            string sql = $@"
+                SELECT u.id
+                FROM public.users u
+                LEFT JOIN view_mechanic_qualification_summary v ON v.user_id = u.id
+                WHERE UPPER(COALESCE(u.primary_role, v.primary_role, '')) = 'NCS'
+                  AND COALESCE(u.is_active, true) = true
+                  AND COALESCE(v.is_core_expired, false) = false
+                  AND UPPER(COALESCE(v.overall_status, 'VALID')) IN ('VALID', 'EXPIRING_SOON')
+                  {reqCheckClause};";
+
+            await using var cmd = new NpgsqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("targetRole", targetRole.Trim());
+            cmd.Parameters.AddWithValue("shiftDate", shiftDate.Date);
+
+            await using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                qualifiedIds.Add(reader.GetInt32(0));
+            }
+
+            return qualifiedIds;
+        }
+
+        #endregion
+
+        #region Request Training (Mechanic & Manager Approvals)
+
+        public async Task<List<TrainingCourseOptionItem>> GetMechanicTrainingCourseOptionsAsync(int userId)
+        {
+            var options = new List<TrainingCourseOptionItem>();
+
+            await using var conn = CreateConnection();
+            await conn.OpenAsync();
+            await EnsureTrainingSchemaAsync(conn);
+            await EnsureSchemaLoadedAsync(conn);
+
+            string durationExpr = HasColumn("qualification_catalog", "duration_days")
+                ? "COALESCE(qc.duration_days, 2)"
+                : "2";
+
+            string query = $@"
+                SELECT 
+                    qc.id,
+                    qc.code,
+                    qc.name,
+                    {durationExpr} AS duration_days,
+                    uq.expiration_date
+                FROM public.user_qualifications uq
+                JOIN public.qualification_catalog qc ON qc.id = uq.qualification_id
+                WHERE uq.user_id = @userId
+                  AND uq.expiration_date IS NOT NULL
+                  AND (uq.expiration_date - CURRENT_DATE) <= 90
+                  AND qc.name NOT ILIKE '%licence%'
+                  AND qc.name NOT ILIKE '%license%'
+                  AND qc.name NOT ILIKE '%caap%'
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM public.training_requests tr
+                      WHERE tr.user_id = @userId
+                        AND tr.qualification_id = qc.id
+                        AND UPPER(tr.status) IN ('PENDING', 'APPROVED')
+                  )
+                ORDER BY uq.expiration_date ASC, qc.id ASC;";
+
+            await using var cmd = new NpgsqlCommand(query, conn);
+            cmd.Parameters.AddWithValue("userId", userId);
+
+            await using var reader = await cmd.ExecuteReaderAsync();
+            DateTime today = DateTime.Today;
+
+            while (await reader.ReadAsync())
+            {
+                DateTime expiry = reader.GetDateTime(4).Date;
+                int daysLeft = (expiry - today).Days;
+
+                options.Add(new TrainingCourseOptionItem
+                {
+                    QualificationId = reader.GetInt32(0),
+                    Code = reader.GetString(1),
+                    Name = reader.GetString(2),
+                    DurationDays = Convert.ToInt32(reader.GetValue(3)),
+                    ExpiryDate = expiry,
+                    DaysLeft = daysLeft
+                });
+            }
+
+            return options;
+        }
+
+        public async Task<int> CountMechanicWorkingShiftsInRangeAsync(int userId, DateTime startDate, DateTime endDate)
+        {
+            await using var conn = CreateConnection();
+            await conn.OpenAsync();
+            await EnsureSchemaLoadedAsync(conn);
+
+            if (!HasTable("roster_assignments")) return 0;
+
+            const string sql = @"
+                SELECT COUNT(*)
+                FROM public.roster_assignments
+                WHERE user_id = @userId
+                  AND work_date BETWEEN @startDate AND @endDate
+                  AND COALESCE(shift_type, 'Off') NOT IN ('Off', 'Training');";
+
+            await using var cmd = new NpgsqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("userId", userId);
+            cmd.Parameters.AddWithValue("startDate", startDate.Date);
+            cmd.Parameters.AddWithValue("endDate", endDate.Date);
+
+            return Convert.ToInt32(await cmd.ExecuteScalarAsync() ?? 0);
+        }
+
+        public async Task SubmitTrainingRequestAsync(
+            int userId,
+            int qualificationId,
+            DateTime preferredStartDate,
+            int durationDays,
+            int affectedShiftsCount)
+        {
+            await using var conn = CreateConnection();
+            await conn.OpenAsync();
+            await EnsureTrainingSchemaAsync(conn);
+            await using var tx = await conn.BeginTransactionAsync();
+
+            const string checkDupSql = @"
+                SELECT COUNT(*)
+                FROM public.training_requests
+                WHERE user_id = @userId
+                  AND qualification_id = @qualId
+                  AND status ILIKE 'PENDING';";
+
+            await using (var checkCmd = new NpgsqlCommand(checkDupSql, conn, tx))
+            {
+                checkCmd.Parameters.AddWithValue("userId", userId);
+                checkCmd.Parameters.AddWithValue("qualId", qualificationId);
+                long existingPending = Convert.ToInt64(await checkCmd.ExecuteScalarAsync() ?? 0L);
+                if (existingPending > 0)
+                {
+                    throw new InvalidOperationException("You already have a pending training request for this certificate.");
+                }
+            }
+
+            const string insertReqSql = @"
+                INSERT INTO public.training_requests (
+                    user_id, qualification_id, preferred_start_date, duration_days, affected_shifts_count, status, submitted_at
+                )
+                VALUES (
+                    @userId, @qualId, @startDate, @durationDays, @affectedShifts, 'PENDING', CURRENT_TIMESTAMP
+                );";
+
+            await using (var cmd1 = new NpgsqlCommand(insertReqSql, conn, tx))
+            {
+                cmd1.Parameters.AddWithValue("userId", userId);
+                cmd1.Parameters.AddWithValue("qualId", qualificationId);
+                cmd1.Parameters.AddWithValue("startDate", preferredStartDate.Date);
+                cmd1.Parameters.AddWithValue("durationDays", durationDays);
+                cmd1.Parameters.AddWithValue("affectedShifts", affectedShiftsCount);
+                await cmd1.ExecuteNonQueryAsync();
+            }
+
+            const string updateQualSql = @"
+                UPDATE public.user_qualifications
+                SET training_status = 'Requested',
+                    training_date = @startDate
+                WHERE user_id = @userId
+                  AND qualification_id = @qualId;";
+
+            await using (var cmd2 = new NpgsqlCommand(updateQualSql, conn, tx))
+            {
+                cmd2.Parameters.AddWithValue("userId", userId);
+                cmd2.Parameters.AddWithValue("qualId", qualificationId);
+                cmd2.Parameters.AddWithValue("startDate", preferredStartDate.Date);
+                await cmd2.ExecuteNonQueryAsync();
+            }
+
+            await tx.CommitAsync();
+        }
+
+        public async Task CancelPendingTrainingRequestAsync(int requestId, int userId, int qualificationId)
+        {
+            await using var conn = CreateConnection();
+            await conn.OpenAsync();
+            await EnsureTrainingSchemaAsync(conn);
+            await using var tx = await conn.BeginTransactionAsync();
+
+            const string deleteSql = @"
+                DELETE FROM public.training_requests
+                WHERE id = @reqId
+                  AND user_id = @userId
+                  AND status ILIKE 'PENDING';";
+
+            int deleted;
+            await using (var cmd1 = new NpgsqlCommand(deleteSql, conn, tx))
+            {
+                cmd1.Parameters.AddWithValue("reqId", requestId);
+                cmd1.Parameters.AddWithValue("userId", userId);
+                deleted = await cmd1.ExecuteNonQueryAsync();
+            }
+
+            if (deleted > 0)
+            {
+                const string resetQualSql = @"
+                    UPDATE public.user_qualifications
+                    SET training_status = 'Not scheduled',
+                        training_date = NULL
+                    WHERE user_id = @userId
+                      AND qualification_id = @qualId;";
+
+                await using var cmd2 = new NpgsqlCommand(resetQualSql, conn, tx);
+                cmd2.Parameters.AddWithValue("userId", userId);
+                cmd2.Parameters.AddWithValue("qualId", qualificationId);
+                await cmd2.ExecuteNonQueryAsync();
+            }
+
+            await tx.CommitAsync();
+        }
+
+        public async Task<List<MechanicTrainingRequestRow>> GetMechanicTrainingRequestsAsync(int userId)
+        {
+            var list = new List<MechanicTrainingRequestRow>();
+
+            await using var conn = CreateConnection();
+            await conn.OpenAsync();
+            await EnsureTrainingSchemaAsync(conn);
+
+            const string sql = @"
+                SELECT 
+                    tr.id,
+                    tr.qualification_id,
+                    qc.code,
+                    qc.name,
+                    tr.preferred_start_date,
+                    tr.duration_days,
+                    tr.affected_shifts_count,
+                    tr.status,
+                    tr.reviewer_note,
+                    tr.submitted_at,
+                    tr.reviewed_at
+                FROM public.training_requests tr
+                JOIN public.qualification_catalog qc ON qc.id = tr.qualification_id
+                WHERE tr.user_id = @userId
+                ORDER BY tr.submitted_at DESC;";
+
+            await using var cmd = new NpgsqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("userId", userId);
+
+            await using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                list.Add(new MechanicTrainingRequestRow
+                {
+                    Id = reader.GetInt32(0),
+                    QualificationId = reader.GetInt32(1),
+                    Code = reader.GetString(2),
+                    CourseName = reader.GetString(3),
+                    PreferredStartDate = reader.GetDateTime(4).Date,
+                    DurationDays = reader.GetInt32(5),
+                    AffectedShiftsCount = reader.GetInt32(6),
+                    Status = reader.GetString(7).ToUpperInvariant(),
+                    ReviewerNote = reader.IsDBNull(8) ? null : reader.GetString(8),
+                    SubmittedAt = reader.GetDateTime(9),
+                    ReviewedAt = reader.IsDBNull(10) ? null : reader.GetDateTime(10)
+                });
+            }
+
+            return list;
+        }
+
+        public async Task<List<PendingTrainingRequestItem>> GetPendingTrainingRequestsAsync()
+        {
+            var list = new List<PendingTrainingRequestItem>();
+
+            await using var conn = CreateConnection();
+            await conn.OpenAsync();
+            await EnsureTrainingSchemaAsync(conn);
+            await EnsureSchemaLoadedAsync(conn);
+
+            string shiftImpactExpr = HasTable("roster_assignments")
+                ? @"COALESCE((
+                        SELECT COUNT(*)
+                        FROM public.roster_assignments ra
+                        WHERE ra.user_id = tr.user_id
+                          AND ra.work_date BETWEEN tr.preferred_start_date AND (tr.preferred_start_date + (tr.duration_days - 1))
+                          AND COALESCE(ra.shift_type, 'Off') NOT IN ('Off', 'Training')
+                    ), tr.affected_shifts_count)"
+                : "tr.affected_shifts_count";
+
+            string sql = $@"
+                SELECT 
+                    tr.id,
+                    tr.user_id,
+                    u.full_name,
+                    COALESCE(NULLIF(u.amt_license, ''), 'EM-' || LPAD(u.id::text, 4, '0')) AS emp_code,
+                    COALESCE(u.primary_role, 'AMT') AS primary_role,
+                    tr.qualification_id,
+                    qc.code,
+                    qc.name,
+                    tr.duration_days,
+                    tr.preferred_start_date,
+                    tr.submitted_at,
+                    uq.expiration_date,
+                    {shiftImpactExpr} AS live_affected_shifts
+                FROM public.training_requests tr
+                JOIN public.users u ON u.id = tr.user_id
+                JOIN public.qualification_catalog qc ON qc.id = tr.qualification_id
+                LEFT JOIN public.user_qualifications uq
+                       ON uq.user_id = tr.user_id AND uq.qualification_id = tr.qualification_id
+                WHERE tr.status ILIKE 'PENDING'
+                ORDER BY tr.submitted_at ASC;";
+
+            await using var cmd = new NpgsqlCommand(sql, conn);
+            await using var reader = await cmd.ExecuteReaderAsync();
+
+            while (await reader.ReadAsync())
+            {
+                list.Add(new PendingTrainingRequestItem
+                {
+                    RequestId = reader.GetInt32(0),
+                    UserId = reader.GetInt32(1),
+                    MechanicName = reader.GetString(2),
+                    EmployeeCode = reader.GetString(3),
+                    PrimaryRole = reader.GetString(4),
+                    QualificationId = reader.GetInt32(5),
+                    CourseCode = reader.GetString(6),
+                    CourseName = reader.GetString(7),
+                    DurationDays = reader.GetInt32(8),
+                    PreferredStartDate = reader.GetDateTime(9).Date,
+                    SubmittedAt = reader.GetDateTime(10),
+                    CurrentExpiryDate = reader.IsDBNull(11) ? null : reader.GetDateTime(11).Date,
+                    AffectedShiftsCount = Convert.ToInt32(reader.GetValue(12))
+                });
+            }
+
+            return list;
+        }
+
+        public async Task ApproveTrainingRequestAsync(
+            int requestId,
+            int userId,
+            int qualificationId,
+            DateTime approvedStartDate,
+            int durationDays)
+        {
+            await using var conn = CreateConnection();
+            await conn.OpenAsync();
+            await EnsureTrainingSchemaAsync(conn);
+            await EnsureSchemaLoadedAsync(conn);
+            await using var tx = await conn.BeginTransactionAsync();
+
+            int updatedRosterShifts = 0;
+
+            if (HasTable("roster_assignments"))
+            {
+                DateTime endDate = approvedStartDate.Date.AddDays(Math.Max(1, durationDays) - 1);
+                const string updateRosterSql = @"
+                    UPDATE public.roster_assignments
+                    SET shift_type = 'Training',
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE user_id = @userId
+                      AND work_date BETWEEN @startDate AND @endDate
+                      AND COALESCE(shift_type, 'Off') NOT IN ('Off', 'Training');";
+
+                await using var cmd3 = new NpgsqlCommand(updateRosterSql, conn, tx);
+                cmd3.Parameters.AddWithValue("userId", userId);
+                cmd3.Parameters.AddWithValue("startDate", approvedStartDate.Date);
+                cmd3.Parameters.AddWithValue("endDate", endDate);
+                updatedRosterShifts = await cmd3.ExecuteNonQueryAsync();
+            }
+
+            const string approveSql = @"
+                UPDATE public.training_requests
+                SET status = 'APPROVED',
+                    preferred_start_date = @startDate,
+                    affected_shifts_count = @updatedShifts,
+                    reviewer_note = NULL,
+                    reviewed_at = CURRENT_TIMESTAMP
+                WHERE id = @reqId;";
+
+            await using (var cmd1 = new NpgsqlCommand(approveSql, conn, tx))
+            {
+                cmd1.Parameters.AddWithValue("reqId", requestId);
+                cmd1.Parameters.AddWithValue("startDate", approvedStartDate.Date);
+                cmd1.Parameters.AddWithValue("updatedShifts", updatedRosterShifts);
+                await cmd1.ExecuteNonQueryAsync();
+            }
+
+            const string updateQualSql = @"
+                UPDATE public.user_qualifications
+                SET training_status = 'Scheduled',
+                    training_date = @startDate
+                WHERE user_id = @userId
+                  AND qualification_id = @qualId;";
+
+            await using (var cmd2 = new NpgsqlCommand(updateQualSql, conn, tx))
+            {
+                cmd2.Parameters.AddWithValue("userId", userId);
+                cmd2.Parameters.AddWithValue("qualId", qualificationId);
+                cmd2.Parameters.AddWithValue("startDate", approvedStartDate.Date);
+                await cmd2.ExecuteNonQueryAsync();
+            }
+
+            await tx.CommitAsync();
+        }
+
+        public async Task DeclineTrainingRequestAsync(
+            int requestId,
+            int userId,
+            int qualificationId,
+            string reason)
+        {
+            await using var conn = CreateConnection();
+            await conn.OpenAsync();
+            await EnsureTrainingSchemaAsync(conn);
+            await using var tx = await conn.BeginTransactionAsync();
+
+            const string declineSql = @"
+                UPDATE public.training_requests
+                SET status = 'REJECTED',
+                    reviewer_note = @reason,
+                    reviewed_at = CURRENT_TIMESTAMP
+                WHERE id = @reqId;";
+
+            await using (var cmd1 = new NpgsqlCommand(declineSql, conn, tx))
+            {
+                cmd1.Parameters.AddWithValue("reqId", requestId);
+                cmd1.Parameters.AddWithValue("reason", reason.Trim());
+                await cmd1.ExecuteNonQueryAsync();
+            }
+
+            const string resetQualSql = @"
+                UPDATE public.user_qualifications
+                SET training_status = 'Not scheduled',
+                    training_date = NULL
+                WHERE user_id = @userId
+                  AND qualification_id = @qualId;";
+
+            await using (var cmd2 = new NpgsqlCommand(resetQualSql, conn, tx))
+            {
+                cmd2.Parameters.AddWithValue("userId", userId);
+                cmd2.Parameters.AddWithValue("qualId", qualificationId);
+                await cmd2.ExecuteNonQueryAsync();
+            }
+
+            await tx.CommitAsync();
+        }
+
         #endregion
 
         #region Forecast & Training
@@ -538,6 +1409,7 @@ namespace Techno.Services
 
             await using var conn = CreateConnection();
             await conn.OpenAsync();
+            await EnsureTrainingSchemaAsync(conn);
             await EnsureSchemaLoadedAsync(conn);
 
             if (HasTable("roster_assignments") && HasColumn("roster_assignments", "work_date"))
@@ -562,22 +1434,11 @@ namespace Techno.Services
                 pendingCount += Convert.ToInt64(await certSubCmd.ExecuteScalarAsync() ?? 0);
             }
 
-            if (HasTable("approvals"))
+            if (HasTable("training_requests"))
             {
-                string statusFilter = HasColumn("approvals", "status") ? "WHERE status ILIKE 'PENDING%'" : "";
-                await using var appCmd = new NpgsqlCommand($"SELECT COUNT(*) FROM public.approvals {statusFilter};", conn);
-                pendingCount += Convert.ToInt64(await appCmd.ExecuteScalarAsync() ?? 0);
-            }
-            else if (HasTable("training_requests"))
-            {
-                string statusFilter = HasColumn("training_requests", "status") ? "WHERE status ILIKE 'PENDING%'" : "";
-                await using var reqCmd = new NpgsqlCommand($"SELECT COUNT(*) FROM public.training_requests {statusFilter};", conn);
+                await using var reqCmd = new NpgsqlCommand(
+                    "SELECT COUNT(*) FROM public.training_requests WHERE status ILIKE 'PENDING%';", conn);
                 pendingCount += Convert.ToInt64(await reqCmd.ExecuteScalarAsync() ?? 0);
-            }
-            else if (HasColumn("user_qualifications", "training_status"))
-            {
-                await using var uqCmd = new NpgsqlCommand("SELECT COUNT(*) FROM public.user_qualifications WHERE training_status ILIKE 'REQUEST%';", conn);
-                pendingCount += Convert.ToInt64(await uqCmd.ExecuteScalarAsync() ?? 0);
             }
 
             return (shiftStartDate, pendingCount);
@@ -589,21 +1450,33 @@ namespace Techno.Services
 
             await using var conn = CreateConnection();
             await conn.OpenAsync();
+            await EnsureTrainingSchemaAsync(conn);
             await EnsureSchemaLoadedAsync(conn);
 
             string titleExpr = GetQualTitleExpr();
-            string statusExpr = GetTrainingStatusExpr();
-            string dateExpr = GetTrainingDateExpr();
 
             string query = $@"
                 SELECT 
                     uq.user_id,
                     uq.expiration_date,
                     {titleExpr} AS qual_title,
-                    {statusExpr} AS status_text,
-                    {dateExpr} AS training_date
+                    CASE
+                        WHEN UPPER(COALESCE(tr.status, '')) = 'APPROVED' THEN 'Scheduled'
+                        WHEN UPPER(COALESCE(tr.status, '')) = 'PENDING' THEN 'Requested'
+                        ELSE 'Not scheduled'
+                    END AS status_text,
+                    tr.preferred_start_date AS training_date
                 FROM public.user_qualifications uq
                 LEFT JOIN public.qualification_catalog qc ON qc.id = uq.qualification_id
+                LEFT JOIN LATERAL (
+                    SELECT status, preferred_start_date
+                    FROM public.training_requests
+                    WHERE user_id = uq.user_id
+                      AND qualification_id = uq.qualification_id
+                      AND UPPER(status) IN ('APPROVED', 'PENDING')
+                    ORDER BY CASE WHEN UPPER(status) = 'APPROVED' THEN 0 ELSE 1 END, submitted_at DESC
+                    LIMIT 1
+                ) tr ON true
                 WHERE uq.expiration_date IS NOT NULL;";
 
             await using var cmd = new NpgsqlCommand(query, conn);
@@ -629,13 +1502,15 @@ namespace Techno.Services
 
             await using var conn = CreateConnection();
             await conn.OpenAsync();
+            await EnsureTrainingSchemaAsync(conn);
             await EnsureSchemaLoadedAsync(conn);
 
             string personExpr = GetUserNameExpr();
             string titleExpr = GetQualTitleExpr();
             string subnoteExpr = GetSubnoteExpr(titleExpr);
-            string statusExpr = GetTrainingStatusExpr();
-            string dateExpr = GetTrainingDateExpr();
+            string catalogDurationExpr = HasColumn("qualification_catalog", "duration_days")
+                ? "qc.duration_days"
+                : "2";
 
             string rosterImpactExpr = HasTable("roster_assignments")
                 ? @"COALESCE((
@@ -650,16 +1525,31 @@ namespace Techno.Services
             string query = $@"
                 SELECT 
                     u.id AS user_id,
+                    uq.qualification_id,
                     {personExpr} AS person_name,
                     {titleExpr} AS cert_title,
                     {subnoteExpr} AS cert_subnote,
                     uq.expiration_date,
                     {rosterImpactExpr} AS shift_impact,
-                    {statusExpr} AS status_text,
-                    {dateExpr} AS training_date
+                    CASE
+                        WHEN UPPER(COALESCE(tr.status, '')) = 'APPROVED' THEN 'Scheduled'
+                        WHEN UPPER(COALESCE(tr.status, '')) = 'PENDING' THEN 'Requested'
+                        ELSE 'Not scheduled'
+                    END AS status_text,
+                    tr.preferred_start_date AS training_date,
+                    COALESCE(tr.duration_days, {catalogDurationExpr}, 2) AS duration_days
                 FROM public.user_qualifications uq
                 JOIN public.users u ON u.id = uq.user_id
                 LEFT JOIN public.qualification_catalog qc ON qc.id = uq.qualification_id
+                LEFT JOIN LATERAL (
+                    SELECT status, preferred_start_date, duration_days
+                    FROM public.training_requests
+                    WHERE user_id = uq.user_id
+                      AND qualification_id = uq.qualification_id
+                      AND UPPER(status) IN ('APPROVED', 'PENDING')
+                    ORDER BY CASE WHEN UPPER(status) = 'APPROVED' THEN 0 ELSE 1 END, submitted_at DESC
+                    LIMIT 1
+                ) tr ON true
                 WHERE uq.expiration_date IS NOT NULL
                 ORDER BY uq.expiration_date ASC, u.id ASC;";
 
@@ -670,17 +1560,169 @@ namespace Techno.Services
             {
                 records.Add(new ForecastRawRecord(
                     UserId: reader.GetInt32(0),
-                    PersonName: reader.GetString(1),
-                    CertTitle: reader.GetString(2),
-                    CertSubnote: reader.GetString(3),
-                    ExpiryDate: reader.GetDateTime(4).Date,
-                    ShiftImpact: Convert.ToInt32(reader.GetValue(5)),
-                    StatusText: reader.IsDBNull(6) ? "Not scheduled" : reader.GetString(6),
-                    TrainingDate: reader.IsDBNull(7) ? null : reader.GetDateTime(7)
+                    QualificationId: reader.GetInt32(1),
+                    PersonName: reader.GetString(2),
+                    CertTitle: reader.GetString(3),
+                    CertSubnote: reader.GetString(4),
+                    ExpiryDate: reader.GetDateTime(5).Date,
+                    ShiftImpact: Convert.ToInt32(reader.GetValue(6)),
+                    StatusText: reader.IsDBNull(7) ? "Not scheduled" : reader.GetString(7),
+                    TrainingDate: reader.IsDBNull(8) ? null : reader.GetDateTime(8),
+                    DurationDays: Math.Max(1, Convert.ToInt32(reader.GetValue(9)))
                 ));
             }
 
             return records;
+        }
+
+        public async Task<int> ScheduleTrainingFromForecastAsync(
+            int userId,
+            int qualificationId,
+            DateTime startDate,
+            int durationDays = 2)
+        {
+            await using var conn = CreateConnection();
+            await conn.OpenAsync();
+            await EnsureTrainingSchemaAsync(conn);
+            await EnsureSchemaLoadedAsync(conn);
+            await using var tx = await conn.BeginTransactionAsync();
+
+            int safeDuration = Math.Max(1, durationDays);
+            DateTime endDate = startDate.Date.AddDays(safeDuration - 1);
+            int affectedShifts = 0;
+
+            if (HasTable("roster_assignments"))
+            {
+                const string updateRosterSql = @"
+                    UPDATE public.roster_assignments
+                    SET shift_type = 'Training',
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE user_id = @userId
+                      AND work_date BETWEEN @startDate AND @endDate
+                      AND COALESCE(shift_type, 'Off') NOT IN ('Off', 'Training');";
+
+                await using var rosterCmd = new NpgsqlCommand(updateRosterSql, conn, tx);
+                rosterCmd.Parameters.AddWithValue("userId", userId);
+                rosterCmd.Parameters.AddWithValue("startDate", startDate.Date);
+                rosterCmd.Parameters.AddWithValue("endDate", endDate);
+                affectedShifts = await rosterCmd.ExecuteNonQueryAsync();
+            }
+
+            const string updateExistingSql = @"
+                UPDATE public.training_requests
+                SET preferred_start_date = @startDate,
+                    duration_days = @durationDays,
+                    affected_shifts_count = @affectedShifts,
+                    status = 'APPROVED',
+                    reviewer_note = 'Scheduled from Forecast & Training',
+                    reviewed_at = CURRENT_TIMESTAMP
+                WHERE id = (
+                    SELECT id FROM public.training_requests
+                    WHERE user_id = @userId
+                      AND qualification_id = @qualId
+                      AND UPPER(status) IN ('PENDING', 'APPROVED')
+                    ORDER BY CASE WHEN UPPER(status) = 'APPROVED' THEN 0 ELSE 1 END, submitted_at DESC
+                    LIMIT 1
+                );";
+
+            int updatedRows;
+            await using (var updCmd = new NpgsqlCommand(updateExistingSql, conn, tx))
+            {
+                updCmd.Parameters.AddWithValue("userId", userId);
+                updCmd.Parameters.AddWithValue("qualId", qualificationId);
+                updCmd.Parameters.AddWithValue("startDate", startDate.Date);
+                updCmd.Parameters.AddWithValue("durationDays", safeDuration);
+                updCmd.Parameters.AddWithValue("affectedShifts", affectedShifts);
+                updatedRows = await updCmd.ExecuteNonQueryAsync();
+            }
+
+            if (updatedRows == 0)
+            {
+                const string insertSql = @"
+                    INSERT INTO public.training_requests (
+                        user_id, qualification_id, preferred_start_date, duration_days,
+                        affected_shifts_count, status, reviewer_note, submitted_at, reviewed_at
+                    )
+                    VALUES (
+                        @userId, @qualId, @startDate, @durationDays,
+                        @affectedShifts, 'APPROVED', 'Scheduled from Forecast & Training',
+                        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+                    );";
+
+                await using var insCmd = new NpgsqlCommand(insertSql, conn, tx);
+                insCmd.Parameters.AddWithValue("userId", userId);
+                insCmd.Parameters.AddWithValue("qualId", qualificationId);
+                insCmd.Parameters.AddWithValue("startDate", startDate.Date);
+                insCmd.Parameters.AddWithValue("durationDays", safeDuration);
+                insCmd.Parameters.AddWithValue("affectedShifts", affectedShifts);
+                await insCmd.ExecuteNonQueryAsync();
+            }
+
+            const string syncQualSql = @"
+                UPDATE public.user_qualifications
+                SET training_status = 'Scheduled',
+                    training_date = @startDate
+                WHERE user_id = @userId
+                  AND qualification_id = @qualId;";
+
+            await using (var qualCmd = new NpgsqlCommand(syncQualSql, conn, tx))
+            {
+                qualCmd.Parameters.AddWithValue("userId", userId);
+                qualCmd.Parameters.AddWithValue("qualId", qualificationId);
+                qualCmd.Parameters.AddWithValue("startDate", startDate.Date);
+                await qualCmd.ExecuteNonQueryAsync();
+            }
+
+            await tx.CommitAsync();
+            return affectedShifts;
+        }
+
+        public async Task ClearForecastTrainingAsync(int userId, int qualificationId)
+        {
+            await using var conn = CreateConnection();
+            await conn.OpenAsync();
+            await EnsureTrainingSchemaAsync(conn);
+            await using var tx = await conn.BeginTransactionAsync();
+
+            const string cancelReqSql = @"
+                DELETE FROM public.training_requests
+                WHERE user_id = @userId
+                  AND qualification_id = @qualId
+                  AND UPPER(status) IN ('PENDING', 'APPROVED');";
+
+            await using (var reqCmd = new NpgsqlCommand(cancelReqSql, conn, tx))
+            {
+                reqCmd.Parameters.AddWithValue("userId", userId);
+                reqCmd.Parameters.AddWithValue("qualId", qualificationId);
+                await reqCmd.ExecuteNonQueryAsync();
+            }
+
+            const string resetQualSql = @"
+                UPDATE public.user_qualifications
+                SET training_status = 'Not scheduled',
+                    training_date = NULL
+                WHERE user_id = @userId
+                  AND qualification_id = @qualId;";
+
+            await using (var qualCmd = new NpgsqlCommand(resetQualSql, conn, tx))
+            {
+                qualCmd.Parameters.AddWithValue("userId", userId);
+                qualCmd.Parameters.AddWithValue("qualId", qualificationId);
+                await qualCmd.ExecuteNonQueryAsync();
+            }
+
+            await tx.CommitAsync();
+        }
+
+        public async Task ScheduleQualificationTrainingAsync(int userId, int qualificationId, DateTime? trainingDate, string trainingStatus = "Scheduled")
+        {
+            if (trainingDate.HasValue && trainingStatus.Equals("Scheduled", StringComparison.OrdinalIgnoreCase))
+            {
+                await ScheduleTrainingFromForecastAsync(userId, qualificationId, trainingDate.Value, 2);
+                return;
+            }
+
+            await ClearForecastTrainingAsync(userId, qualificationId);
         }
 
         #endregion
@@ -892,7 +1934,6 @@ namespace Techno.Services
             await using var conn = CreateConnection();
             await conn.OpenAsync();
 
-            // Finds the highest serial number used so far for this certificate type (comprehends '-' as '_')
             const string sql = @"
                 SELECT COALESCE(MAX(serial_num), 0)
                 FROM (
@@ -924,7 +1965,6 @@ namespace Techno.Services
             string fileBase64,
             CertificateVerificationResult verification)
         {
-            // Store hyphens '-' read from the PDF as underscores '_' in PostgreSQL
             string normalizedCertId = string.IsNullOrWhiteSpace(verification.ExtractedCertId) ||
                                       verification.ExtractedCertId == "—" ||
                                       verification.ExtractedCertId.Equals("Not found", StringComparison.OrdinalIgnoreCase)
@@ -1071,6 +2111,7 @@ namespace Techno.Services
 
             await using var conn = CreateConnection();
             await conn.OpenAsync();
+            await EnsureTrainingSchemaAsync(conn);
             await using var tx = await conn.BeginTransactionAsync();
 
             const string approveSql = @"
@@ -1087,12 +2128,14 @@ namespace Techno.Services
             }
 
             const string upsertQualSql = @"
-                INSERT INTO public.user_qualifications (user_id, qualification_id, completion_date, expiration_date)
-                VALUES (@userId, @qualId, @compDate, @expDate)
+                INSERT INTO public.user_qualifications (user_id, qualification_id, completion_date, expiration_date, training_status, training_date)
+                VALUES (@userId, @qualId, @compDate, @expDate, 'Not scheduled', NULL)
                 ON CONFLICT (user_id, qualification_id)
                 DO UPDATE SET
                     completion_date = EXCLUDED.completion_date,
-                    expiration_date = EXCLUDED.expiration_date;";
+                    expiration_date = EXCLUDED.expiration_date,
+                    training_status = 'Not scheduled',
+                    training_date = NULL;";
 
             await using (var cmd2 = new NpgsqlCommand(upsertQualSql, conn, tx))
             {
@@ -1126,4 +2169,4 @@ namespace Techno.Services
 
         #endregion
     }
-}   
+}

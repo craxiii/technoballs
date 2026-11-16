@@ -6,7 +6,6 @@ using System.IO;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 using Techno.Services;
 
 namespace Techno.Windows.Controls.AdminFeatures
@@ -14,10 +13,11 @@ namespace Techno.Windows.Controls.AdminFeatures
     public partial class Approvals : UserControl, INotifyPropertyChanged
     {
         private readonly DatabaseService _db = new DatabaseService();
-        private PendingCertificateItem? _selectedSubmission;
+        private bool _isLoading;
 
-        public ObservableCollection<PendingCertificateItem> PendingItems { get; set; } = new();
+        public ObservableCollection<PendingCertificateItem> PendingCertificates { get; set; } = new();
         public ObservableCollection<VerificationComparisonRow> ComparisonRows { get; set; } = new();
+        public ObservableCollection<PendingTrainingRequestItem> PendingTrainingRequests { get; set; } = new();
 
         public event PropertyChangedEventHandler? PropertyChanged;
         protected void OnPropertyChanged(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
@@ -26,112 +26,126 @@ namespace Techno.Windows.Controls.AdminFeatures
         {
             InitializeComponent();
             DataContext = this;
-            _ = LoadApprovalsQueueAsync();
+            Loaded += async (s, e) => await LoadApprovalsDataAsync();
         }
 
-        public async Task LoadApprovalsQueueAsync()
+        public Task LoadApprovalsQueueAsync() => LoadApprovalsDataAsync();
+
+        public Task RefreshApprovalsAsync() => LoadApprovalsDataAsync();
+
+        public async Task LoadApprovalsDataAsync()
         {
+            if (_isLoading) return;
+            _isLoading = true;
+
             try
             {
-                var items = await _db.GetPendingCertificateSubmissionsAsync();
-                PendingItems = new ObservableCollection<PendingCertificateItem>(items);
-                OnPropertyChanged(nameof(PendingItems));
+                var certs = await _db.GetPendingCertificateSubmissionsAsync();
+                PendingCertificates = new ObservableCollection<PendingCertificateItem>(certs);
+                OnPropertyChanged(nameof(PendingCertificates));
+                BtnTabCertificates.Content = $"Training Certificates ({PendingCertificates.Count})";
 
-                TxtQueueTabCount.Text = $"Training Certificates ({PendingItems.Count})";
+                var requests = await _db.GetPendingTrainingRequestsAsync();
+                PendingTrainingRequests = new ObservableCollection<PendingTrainingRequestItem>(requests);
+                OnPropertyChanged(nameof(PendingTrainingRequests));
+                BtnTabTrainingRequests.Content = $"Training Requests ({PendingTrainingRequests.Count})";
 
-                if (PendingItems.Count == 0)
-                {
-                    EmptyQueuePanel.Visibility = Visibility.Visible;
-                    InspectionContentGrid.Visibility = Visibility.Collapsed;
-                    _selectedSubmission = null;
-                }
-                else
-                {
-                    EmptyQueuePanel.Visibility = Visibility.Collapsed;
-                    InspectionContentGrid.Visibility = Visibility.Visible;
-                    LstPendingSubmissions.SelectedIndex = 0;
-                }
+                UpdateCertificatePanelVisibility();
+                UpdateTrainingRequestsPanelVisibility();
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[Approvals Load Error]: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"[Approvals Load Error]: {ex.Message}");
+            }
+            finally
+            {
+                _isLoading = false;
             }
         }
 
-        private void LstPendingSubmissions_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        private void BtnTabCertificates_Click(object sender, RoutedEventArgs e)
         {
-            if (LstPendingSubmissions.SelectedItem is not PendingCertificateItem item)
-                return;
+            BtnTabCertificates.Tag = "Active";
+            BtnTabTrainingRequests.Tag = null;
+            TxtHeaderSubtitle.Text = "Check the certificate, then decide";
 
-            _selectedSubmission = item;
-            TxtReturnReason.Text = string.Empty;
+            PanelCertificates.Visibility = Visibility.Visible;
+            PanelTrainingRequests.Visibility = Visibility.Collapsed;
+        }
 
-            TxtInspectName.Text = item.MechanicName;
-            TxtInspectSubline.Text = item.HeaderSubline;
-            TxtInspectBadge.Text = item.VerificationBadge;
-            TxtInspectUploadedOn.Text = item.UploadedFullText;
+        private void BtnTabTrainingRequests_Click(object sender, RoutedEventArgs e)
+        {
+            BtnTabCertificates.Tag = null;
+            BtnTabTrainingRequests.Tag = "Active";
+            TxtHeaderSubtitle.Text = "Review the training request and schedule date, then decide";
 
-            if (item.BadgeCategory == "Passed")
+            PanelCertificates.Visibility = Visibility.Collapsed;
+            PanelTrainingRequests.Visibility = Visibility.Visible;
+        }
+
+        #region Training Certificates Queue
+
+        private void UpdateCertificatePanelVisibility()
+        {
+            if (PendingCertificates.Count == 0)
             {
-                InspectBadgeBorder.Background = new SolidColorBrush(Color.FromRgb(0x06, 0x4E, 0x3B));
-                TxtInspectBadge.Foreground = new SolidColorBrush(Color.FromRgb(0x34, 0xD3, 0x99));
-
-                WhatIsNeededBanner.Background = new SolidColorBrush(Color.FromRgb(0x06, 0x4E, 0x3B));
-                WhatIsNeededBanner.BorderBrush = new SolidColorBrush(Color.FromRgb(0x10, 0xB9, 0x81));
-                TxtBannerTitle.Foreground = new SolidColorBrush(Color.FromRgb(0x34, 0xD3, 0x99));
-            }
-            else if (item.BadgeCategory == "Failed")
-            {
-                InspectBadgeBorder.Background = new SolidColorBrush(Color.FromRgb(0x3B, 0x1E, 0x22));
-                TxtInspectBadge.Foreground = new SolidColorBrush(Color.FromRgb(0xFB, 0x71, 0x85));
-
-                WhatIsNeededBanner.Background = new SolidColorBrush(Color.FromRgb(0x3B, 0x1E, 0x22));
-                WhatIsNeededBanner.BorderBrush = new SolidColorBrush(Color.FromRgb(0xFB, 0x71, 0x85));
-                TxtBannerTitle.Foreground = new SolidColorBrush(Color.FromRgb(0xFB, 0x71, 0x85));
+                EmptyCertificatesState.Visibility = Visibility.Visible;
+                CertSplitView.Visibility = Visibility.Collapsed;
             }
             else
             {
-                InspectBadgeBorder.Background = new SolidColorBrush(Color.FromRgb(0x45, 0x1A, 0x03));
-                TxtInspectBadge.Foreground = new SolidColorBrush(Color.FromRgb(0xFB, 0xBF, 0x24));
-
-                WhatIsNeededBanner.Background = new SolidColorBrush(Color.FromRgb(0x45, 0x1A, 0x03));
-                WhatIsNeededBanner.BorderBrush = new SolidColorBrush(Color.FromRgb(0xD9, 0x77, 0x06));
-                TxtBannerTitle.Foreground = new SolidColorBrush(Color.FromRgb(0xFB, 0xBF, 0x24));
+                EmptyCertificatesState.Visibility = Visibility.Collapsed;
+                CertSplitView.Visibility = Visibility.Visible;
+                if (LstPendingCertificates.SelectedIndex < 0)
+                {
+                    LstPendingCertificates.SelectedIndex = 0;
+                }
             }
+        }
 
-            TxtBannerBody.Text = item.VerificationSummary;
+        private void LstPendingCertificates_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (LstPendingCertificates.SelectedItem is not PendingCertificateItem item) return;
+
+            TxtCertMechName.Text = item.MechanicName;
+            TxtCertSubline.Text = $"{item.HeaderSubline} • {item.UploadedFullText}";
+            TxtCertVerificationSummary.Text = string.IsNullOrWhiteSpace(item.VerificationSummary)
+                ? $"Verification status: {item.VerificationBadge}"
+                : item.VerificationSummary;
+            TxtCertMetaLine.Text = $"{item.PreviousExpiryText} • Interval: {item.IntervalText}";
+            TxtCertReviewerNote.Text = string.Empty;
 
             ComparisonRows = new ObservableCollection<VerificationComparisonRow>
             {
-                new()
+                new VerificationComparisonRow
                 {
-                    FieldName = "Name",
+                    FieldName = "Mechanic Name",
                     CertificateValue = item.ExtractedName,
                     CheckResult = item.CheckNameStatus,
-                    SystemRecord = $"{item.MechanicName} ({item.EmployeeCode})"
+                    SystemRecord = item.MechanicName
                 },
-                new()
+                new VerificationComparisonRow
                 {
-                    FieldName = "Certificate ID",
+                    FieldName = "Course / Cert ID",
                     CertificateValue = item.ExtractedCertId,
                     CheckResult = item.CheckCertIdStatus,
-                    SystemRecord = $"Catalog {item.CourseCode}"
+                    SystemRecord = item.CourseCode
                 },
-                new()
+                new VerificationComparisonRow
                 {
                     FieldName = "Serial Number",
                     CertificateValue = item.ExtractedSerial,
                     CheckResult = item.CheckSerialStatus,
-                    SystemRecord = $"Progressive sequence for {item.CourseCode}"
+                    SystemRecord = "Sequential check"
                 },
-                new()
+                new VerificationComparisonRow
                 {
                     FieldName = "Completion Date",
                     CertificateValue = item.CompletionDateText,
                     CheckResult = item.CheckCompletionStatus,
-                    SystemRecord = item.PreviousExpiryText
+                    SystemRecord = item.SubmittedAt.ToString("dd MMM yyyy")
                 },
-                new()
+                new VerificationComparisonRow
                 {
                     FieldName = "Valid Until",
                     CertificateValue = item.ValidUntilText,
@@ -140,49 +154,40 @@ namespace Techno.Windows.Controls.AdminFeatures
                 }
             };
             OnPropertyChanged(nameof(ComparisonRows));
-
-            DateTime projectedValidUntil = item.CalculatedValidUntil
-                ?? (item.ExtractedCompletionDate ?? item.SubmittedAt.Date).AddDays(item.ExpirationDays);
-
-            string shiftNote = item.FlaggedShiftsCount > 0
-                ? $" and the {item.FlaggedShiftsCount} flagged shift{(item.FlaggedShiftsCount == 1 ? "" : "s")} in the roster clear."
-                : ".";
-
-            TxtIfApprovedSummary.Text =
-                $"Valid until {projectedValidUntil:dd MMM yyyy}. {item.MechanicName}'s {item.CourseName} ({item.CourseCode}) is reinstated today{shiftNote}";
         }
 
-        private void BtnOpenSoftCopy_Click(object sender, RoutedEventArgs e)
+        private void BtnOpenCertPdf_Click(object sender, RoutedEventArgs e)
         {
-            if (_selectedSubmission == null || string.IsNullOrWhiteSpace(_selectedSubmission.FileBase64))
+            if (LstPendingCertificates.SelectedItem is not PendingCertificateItem item || string.IsNullOrWhiteSpace(item.FileBase64))
+            {
+                MessageBox.Show("No PDF file is attached to this submission.", "File Missing", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
+            }
 
             try
             {
-                byte[] bytes = Convert.FromBase64String(_selectedSubmission.FileBase64);
-                string safeName = $"{_selectedSubmission.SubmissionId}_{Path.GetFileName(_selectedSubmission.FileName)}";
-                string tempPath = Path.Combine(Path.GetTempPath(), safeName);
-                File.WriteAllBytes(tempPath, bytes);
+                byte[] pdfBytes = Convert.FromBase64String(item.FileBase64);
+                string safeName = string.IsNullOrWhiteSpace(item.FileName) ? $"cert_{item.SubmissionId}.pdf" : item.FileName;
+                string tempPath = Path.Combine(Path.GetTempPath(), $"Techno_{item.SubmissionId}_{safeName}");
+                File.WriteAllBytes(tempPath, pdfBytes);
 
                 Process.Start(new ProcessStartInfo(tempPath) { UseShellExecute = true });
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Could not open certificate soft copy: {ex.Message}", "File Error", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show($"Unable to open PDF preview: {ex.Message}", "PDF Error", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
-        private async void BtnApproveCertificate_Click(object sender, RoutedEventArgs e)
+        private async void BtnApproveCert_Click(object sender, RoutedEventArgs e)
         {
-            if (_selectedSubmission == null) return;
+            if (LstPendingCertificates.SelectedItem is not PendingCertificateItem item) return;
 
-            BtnApproveCertificate.IsEnabled = false;
-            BtnReturnToMechanic.IsEnabled = false;
-
+            BtnApproveCert.IsEnabled = false;
             try
             {
-                await _db.ApproveCertificateSubmissionAsync(_selectedSubmission);
-                await LoadApprovalsQueueAsync();
+                await _db.ApproveCertificateSubmissionAsync(item);
+                await LoadApprovalsDataAsync();
             }
             catch (Exception ex)
             {
@@ -190,40 +195,135 @@ namespace Techno.Windows.Controls.AdminFeatures
             }
             finally
             {
-                BtnApproveCertificate.IsEnabled = true;
-                BtnReturnToMechanic.IsEnabled = true;
+                BtnApproveCert.IsEnabled = true;
             }
         }
 
-        private async void BtnReturnToMechanic_Click(object sender, RoutedEventArgs e)
+        private async void BtnReturnCert_Click(object sender, RoutedEventArgs e)
         {
-            if (_selectedSubmission == null) return;
+            if (LstPendingCertificates.SelectedItem is not PendingCertificateItem item) return;
 
-            if (string.IsNullOrWhiteSpace(TxtReturnReason.Text))
+            if (string.IsNullOrWhiteSpace(TxtCertReviewerNote.Text))
             {
-                MessageBox.Show("Please enter a return reason (e.g., Serial number unreadable) before returning to the mechanic.",
-                    "Reason Required", MessageBoxButton.OK, MessageBoxImage.Information);
-                TxtReturnReason.Focus();
+                MessageBox.Show("Please enter a reviewer note explaining why the certificate is being returned.", "Note Required", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
-            BtnApproveCertificate.IsEnabled = false;
-            BtnReturnToMechanic.IsEnabled = false;
-
+            BtnReturnCert.IsEnabled = false;
             try
             {
-                await _db.ReturnCertificateSubmissionAsync(_selectedSubmission.SubmissionId, TxtReturnReason.Text);
-                await LoadApprovalsQueueAsync();
+                await _db.ReturnCertificateSubmissionAsync(item.SubmissionId, TxtCertReviewerNote.Text);
+                await LoadApprovalsDataAsync();
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Failed to return submission: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show($"Failed to return certificate: {ex.Message}", "Return Error", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
             {
-                BtnApproveCertificate.IsEnabled = true;
-                BtnReturnToMechanic.IsEnabled = true;
+                BtnReturnCert.IsEnabled = true;
             }
         }
+
+        #endregion
+
+        #region Training Requests Queue
+
+        private void UpdateTrainingRequestsPanelVisibility()
+        {
+            if (PendingTrainingRequests.Count == 0)
+            {
+                EmptyTrainingRequestsState.Visibility = Visibility.Visible;
+                TrainingSplitView.Visibility = Visibility.Collapsed;
+            }
+            else
+            {
+                EmptyTrainingRequestsState.Visibility = Visibility.Collapsed;
+                TrainingSplitView.Visibility = Visibility.Visible;
+                if (LstPendingTrainingRequests.SelectedIndex < 0)
+                {
+                    LstPendingTrainingRequests.SelectedIndex = 0;
+                }
+            }
+        }
+
+        private void LstPendingTrainingRequests_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (LstPendingTrainingRequests.SelectedItem is not PendingTrainingRequestItem req) return;
+
+            TxtReqMechName.Text = req.MechanicName;
+            TxtReqCourseSubline.Text = req.HeaderSubline;
+            TxtReqSubmittedFull.Text = req.SubmittedFullText;
+            TxtReqExpiryContext.Text = req.ExpiryContextText;
+            TxtReqDuration.Text = req.DurationText;
+            TxtReqShiftImpact.Text = req.ShiftImpactText;
+            DpApprovedStartDate.SelectedDate = req.PreferredStartDate;
+            TxtReqReviewerNote.Text = string.Empty;
+        }
+
+        private async void BtnApproveTraining_Click(object sender, RoutedEventArgs e)
+        {
+            if (LstPendingTrainingRequests.SelectedItem is not PendingTrainingRequestItem req) return;
+
+            if (!DpApprovedStartDate.SelectedDate.HasValue)
+            {
+                MessageBox.Show("Please confirm a training start date.", "Date Required", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            BtnApproveTraining.IsEnabled = false;
+            try
+            {
+                await _db.ApproveTrainingRequestAsync(
+                    req.RequestId,
+                    req.UserId,
+                    req.QualificationId,
+                    DpApprovedStartDate.SelectedDate.Value.Date,
+                    req.DurationDays);
+
+                await LoadApprovalsDataAsync();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Failed to approve training request: {ex.Message}", "Approval Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                BtnApproveTraining.IsEnabled = true;
+            }
+        }
+
+        private async void BtnDeclineTraining_Click(object sender, RoutedEventArgs e)
+        {
+            if (LstPendingTrainingRequests.SelectedItem is not PendingTrainingRequestItem req) return;
+
+            if (string.IsNullOrWhiteSpace(TxtReqReviewerNote.Text))
+            {
+                MessageBox.Show("Please enter a manager note explaining why this training request is declined.", "Note Required", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            BtnDeclineTraining.IsEnabled = false;
+            try
+            {
+                await _db.DeclineTrainingRequestAsync(
+                    req.RequestId,
+                    req.UserId,
+                    req.QualificationId,
+                    TxtReqReviewerNote.Text);
+
+                await LoadApprovalsDataAsync();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Failed to decline training request: {ex.Message}", "Decline Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                BtnDeclineTraining.IsEnabled = true;
+            }
+        }
+
+        #endregion
     }
 }

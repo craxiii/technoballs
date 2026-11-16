@@ -5,6 +5,7 @@ using System.ComponentModel;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using Techno.Services;
 
@@ -16,6 +17,8 @@ namespace Techno.Windows.Controls.AdminFeatures
         private int _selectedHorizonDays = 30;
         private bool _isRefreshing;
         private string _pendingApprovalsCount = "0";
+        private ForecastItemModel? _selectedScheduleItem;
+        private bool _isUpdatingModalInputs;
 
         public event EventHandler? RequestNavigateToApprovals;
         public ObservableCollection<ForecastItemModel> ForecastItems { get; set; } = new();
@@ -86,6 +89,172 @@ namespace Techno.Windows.Controls.AdminFeatures
             RequestNavigateToApprovals?.Invoke(this, EventArgs.Empty);
         }
 
+        private async void BtnTrainingCatalog_Click(object sender, RoutedEventArgs e)
+        {
+            await CatalogModal.OpenAsync();
+        }
+
+        private async void CatalogModal_CatalogUpdated(object? sender, EventArgs e)
+        {
+            await RefreshDashboardDataAsync();
+        }
+
+        #region Schedule Training Modal
+
+        private async void BtnStatusBadge_Click(object sender, RoutedEventArgs e)
+        {
+            if ((sender as FrameworkElement)?.DataContext is not ForecastItemModel item || !item.CanSchedule)
+                return;
+
+            _selectedScheduleItem = item;
+            _isUpdatingModalInputs = true;
+
+            try
+            {
+                int duration = Math.Max(1, item.DurationDays);
+                TxtModalPersonName.Text = item.PersonName;
+                TxtModalCertTitle.Text = item.CertTitle;
+                TxtModalExpiryInfo.Text = $"Expires: {item.ExpiryDateText} ({item.DaysLeftText})";
+                TxtModalDurationInfo.Text = $"{duration} day{(duration == 1 ? "" : "s")} (catalog)";
+
+                DateTime defaultDate = item.TrainingDate.HasValue
+                    ? item.TrainingDate.Value.Date
+                    : DateTime.Today.AddDays(1);
+
+                DpTrainingStartDate.SelectedDate = defaultDate;
+
+                bool hasExistingBooking = item.RawStatus.Equals("Scheduled", StringComparison.OrdinalIgnoreCase)
+                                       || item.RawStatus.Equals("Requested", StringComparison.OrdinalIgnoreCase);
+
+                BtnUnscheduleTraining.Visibility = hasExistingBooking ? Visibility.Visible : Visibility.Collapsed;
+                BtnConfirmSchedule.Content = hasExistingBooking ? "Update Schedule" : "Confirm & Book";
+            }
+            finally
+            {
+                _isUpdatingModalInputs = false;
+            }
+
+            ScheduleModalOverlay.Visibility = Visibility.Visible;
+            await UpdateModalShiftImpactPreviewAsync();
+        }
+
+        private async void DpTrainingStartDate_SelectedDateChanged(object? sender, SelectionChangedEventArgs e)
+        {
+            if (_isUpdatingModalInputs || _selectedScheduleItem == null) return;
+            await UpdateModalShiftImpactPreviewAsync();
+        }
+
+        private async Task UpdateModalShiftImpactPreviewAsync()
+        {
+            if (_selectedScheduleItem == null || !DpTrainingStartDate.SelectedDate.HasValue)
+            {
+                TxtModalShiftImpactPreview.Text = "Select a training start date.";
+                return;
+            }
+
+            try
+            {
+                DateTime start = DpTrainingStartDate.SelectedDate.Value.Date;
+                int duration = Math.Max(1, _selectedScheduleItem.DurationDays);
+                DateTime end = start.AddDays(duration - 1);
+
+                int affected = await _db.CountMechanicWorkingShiftsInRangeAsync(_selectedScheduleItem.UserId, start, end);
+
+                string rangeLabel = duration == 1 ? $"{start:d MMM}" : $"{start:d MMM} – {end:d MMM}";
+
+                TxtModalShiftImpactPreview.Text = affected > 0
+                    ? $"{affected} rostered working shift{(affected == 1 ? "" : "s")} ({rangeLabel}) will automatically switch to Training."
+                    : $"No active working shifts fall on {rangeLabel}.";
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[Shift Preview Error]: {ex.Message}");
+                TxtModalShiftImpactPreview.Text = "Training will be marked as Booked on the selected date.";
+            }
+        }
+
+        private async void BtnConfirmSchedule_Click(object sender, RoutedEventArgs e)
+        {
+            if (_selectedScheduleItem == null) return;
+
+            if (!DpTrainingStartDate.SelectedDate.HasValue)
+            {
+                MessageBox.Show("Please select a training start date.", "Missing Date", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            DateTime startDate = DpTrainingStartDate.SelectedDate.Value.Date;
+            int durationDays = Math.Max(1, _selectedScheduleItem.DurationDays);
+
+            try
+            {
+                BtnConfirmSchedule.IsEnabled = false;
+                await _db.ScheduleTrainingFromForecastAsync(
+                    _selectedScheduleItem.UserId,
+                    _selectedScheduleItem.QualificationId,
+                    startDate,
+                    durationDays);
+
+                ScheduleModalOverlay.Visibility = Visibility.Collapsed;
+                _selectedScheduleItem = null;
+
+                await RefreshDashboardDataAsync();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Failed to schedule training: {ex.Message}", "Schedule Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                BtnConfirmSchedule.IsEnabled = true;
+            }
+        }
+
+        private async void BtnUnscheduleTraining_Click(object sender, RoutedEventArgs e)
+        {
+            if (_selectedScheduleItem == null) return;
+
+            try
+            {
+                BtnUnscheduleTraining.IsEnabled = false;
+                await _db.ClearForecastTrainingAsync(
+                    _selectedScheduleItem.UserId,
+                    _selectedScheduleItem.QualificationId);
+
+                ScheduleModalOverlay.Visibility = Visibility.Collapsed;
+                _selectedScheduleItem = null;
+
+                await RefreshDashboardDataAsync();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Failed to unschedule training: {ex.Message}", "Unschedule Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                BtnUnscheduleTraining.IsEnabled = true;
+            }
+        }
+
+        private void BtnCloseScheduleModal_Click(object sender, RoutedEventArgs e)
+        {
+            ScheduleModalOverlay.Visibility = Visibility.Collapsed;
+            _selectedScheduleItem = null;
+        }
+
+        private void ScheduleModalOverlay_MouseDown(object sender, MouseButtonEventArgs e)
+        {
+            ScheduleModalOverlay.Visibility = Visibility.Collapsed;
+            _selectedScheduleItem = null;
+        }
+
+        private void ScheduleModalCard_MouseDown(object sender, MouseButtonEventArgs e)
+        {
+            e.Handled = true;
+        }
+
+        #endregion
+
         #region UI Formatting & Day-Bucket Calculations
 
         private static bool IsLicenceItem(string title) =>
@@ -148,12 +317,19 @@ namespace Techno.Windows.Controls.AdminFeatures
 
                     if (daysLeft <= 30)
                     {
-                        string normalizedStatus = item.Status.Trim().ToLowerInvariant();
-                        bool isScheduled = item.TrainingDate.HasValue
-                            || normalizedStatus.Contains("book")
-                            || normalizedStatus.Contains("schedul")
-                            || normalizedStatus.Contains("request")
-                            || normalizedStatus.Contains("complet");
+                        string normalizedStatus = (item.Status ?? string.Empty).Trim().ToLowerInvariant();
+                        bool isExplicitlyUnscheduled = string.IsNullOrEmpty(normalizedStatus)
+                            || normalizedStatus == "not scheduled"
+                            || normalizedStatus == "unscheduled";
+
+                        bool isScheduled = !isExplicitlyUnscheduled && (
+                            item.TrainingDate.HasValue
+                            || normalizedStatus == "scheduled"
+                            || normalizedStatus == "booked"
+                            || normalizedStatus == "requested"
+                            || normalizedStatus == "approved"
+                            || normalizedStatus == "pending"
+                            || normalizedStatus == "completed");
 
                         if (isScheduled)
                         {
@@ -250,12 +426,18 @@ namespace Techno.Windows.Controls.AdminFeatures
 
                     ForecastItems.Add(new ForecastItemModel
                     {
+                        UserId = record.UserId,
+                        QualificationId = record.QualificationId,
                         PersonName = record.PersonName,
                         CertTitle = record.CertTitle,
                         CertSubnote = record.CertSubnote,
                         ExpiryDateText = expiryDate.ToString("dd MMM yyyy"),
                         DaysLeftText = daysLeftText,
                         RosterImpactText = impactText,
+                        RawStatus = record.StatusText,
+                        TrainingDate = record.TrainingDate,
+                        DurationDays = record.DurationDays,
+                        CanSchedule = !isLicence,
                         StatusBadgeText = badgeText,
                         BadgeBgBrush = bgBrush,
                         BadgeFgBrush = fgBrush
@@ -273,23 +455,23 @@ namespace Techno.Windows.Controls.AdminFeatures
 
         private (string text, Brush bg, Brush fg) FormatStatusBadge(string status, DateTime? date, bool isLicence)
         {
-            string normalized = status.Trim().ToLowerInvariant();
+            string normalized = (status ?? string.Empty).Trim().ToLowerInvariant();
 
-            if (normalized.Contains("book") || normalized.Contains("schedul"))
+            if (normalized == "scheduled" || normalized == "booked" || normalized == "approved")
             {
                 string label = date.HasValue ? $"Booked {date.Value:d MMM}" : "Booked";
                 return (label, new SolidColorBrush(Color.FromRgb(0x06, 0x4E, 0x3B)), new SolidColorBrush(Color.FromRgb(0x34, 0xD3, 0x99)));
             }
 
-            if (normalized.Contains("renew") || isLicence)
-            {
-                return ("Renew with CAAP", new SolidColorBrush(Color.FromRgb(0x45, 0x30, 0x11)), new SolidColorBrush(Color.FromRgb(0xFB, 0xBF, 0x24)));
-            }
-
-            if (normalized.Contains("request"))
+            if (normalized == "requested" || normalized == "pending")
             {
                 string label = date.HasValue ? $"Requested {date.Value:d MMM}" : "Requested";
                 return (label, new SolidColorBrush(Color.FromRgb(0x0C, 0x4A, 0x6E)), new SolidColorBrush(Color.FromRgb(0x38, 0xBD, 0xF8)));
+            }
+
+            if (normalized.Contains("renew") || isLicence)
+            {
+                return ("Renew with CAAP", new SolidColorBrush(Color.FromRgb(0x45, 0x30, 0x11)), new SolidColorBrush(Color.FromRgb(0xFB, 0xBF, 0x24)));
             }
 
             return ("Not scheduled", new SolidColorBrush(Color.FromRgb(0x3B, 0x1E, 0x22)), new SolidColorBrush(Color.FromRgb(0xFB, 0x71, 0x85)));
@@ -300,12 +482,18 @@ namespace Techno.Windows.Controls.AdminFeatures
 
     public class ForecastItemModel
     {
+        public int UserId { get; set; }
+        public int QualificationId { get; set; }
         public string PersonName { get; set; } = string.Empty;
         public string CertTitle { get; set; } = string.Empty;
         public string CertSubnote { get; set; } = string.Empty;
         public string ExpiryDateText { get; set; } = string.Empty;
         public string DaysLeftText { get; set; } = string.Empty;
         public string RosterImpactText { get; set; } = string.Empty;
+        public string RawStatus { get; set; } = "Not scheduled";
+        public DateTime? TrainingDate { get; set; }
+        public int DurationDays { get; set; } = 2;
+        public bool CanSchedule { get; set; } = true;
         public string StatusBadgeText { get; set; } = string.Empty;
         public Brush BadgeBgBrush { get; set; } = Brushes.Transparent;
         public Brush BadgeFgBrush { get; set; } = Brushes.White;

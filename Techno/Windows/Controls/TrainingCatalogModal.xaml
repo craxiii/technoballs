@@ -1,0 +1,410 @@
+<UserControl x:Class="Techno.Windows.Controls.TrainingCatalogModal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             mc:Ignorable="d"
+             d:DesignHeight="750"
+             d:DesignWidth="1050">
+
+    <UserControl.Resources>
+        <Style x:Key="CatalogFilterPillStyle" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="11,5"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource NavHoverBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource MainTextBrush}"/>
+                            </Trigger>
+                            <Trigger Property="Tag" Value="Active">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ComboBgBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource ComboFgBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Clean Dark ComboBox Style for Position Filter -->
+        <Style x:Key="DarkPositionComboStyle" TargetType="ComboBox">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Foreground" Value="{DynamicResource MainTextBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource SubContainerBgBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="Padding" Value="10,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <ToggleButton x:Name="ToggleButton"
+                                          Focusable="False"
+                                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                          ClickMode="Press">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="Bd"
+                                                Background="{DynamicResource SubContainerBgBrush}"
+                                                BorderBrush="{DynamicResource DividerBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="8"
+                                                Padding="10,0">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="1"
+                                                           Text="▾"
+                                                           FontSize="11"
+                                                           Foreground="{DynamicResource SubTextBrush}"
+                                                           VerticalAlignment="Center"
+                                                           Margin="8,0,0,0"/>
+                                            </Grid>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Bd" Property="BorderBrush" Value="#F59E0B"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+
+                            <ContentPresenter x:Name="ContentSite"
+                                              IsHitTestVisible="False"
+                                              Content="{TemplateBinding SelectionBoxItem}"
+                                              ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                              Margin="12,0,28,0"
+                                              VerticalAlignment="Center"
+                                              HorizontalAlignment="Left"/>
+
+                            <Popup x:Name="Popup"
+                                   Placement="Bottom"
+                                   IsOpen="{TemplateBinding IsDropDownOpen}"
+                                   AllowsTransparency="True"
+                                   Focusable="False"
+                                   PopupAnimation="Slide">
+                                <Border MinWidth="{TemplateBinding ActualWidth}"
+                                        MaxHeight="240"
+                                        Margin="0,4,0,0"
+                                        Background="{DynamicResource CardBgBrush}"
+                                        BorderBrush="{DynamicResource DividerBrush}"
+                                        BorderThickness="1.5"
+                                        CornerRadius="8"
+                                        Padding="4">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                        <StackPanel IsItemsHost="True"/>
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="ItemContainerStyle">
+                <Setter.Value>
+                    <Style TargetType="ComboBoxItem">
+                        <Setter Property="Foreground" Value="{DynamicResource MainTextBrush}"/>
+                        <Setter Property="Padding" Value="10,7"/>
+                        <Setter Property="FontSize" Value="12"/>
+                        <Setter Property="Cursor" Value="Hand"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ComboBoxItem">
+                                    <Border x:Name="ItemBd" Background="Transparent" CornerRadius="5" Padding="{TemplateBinding Padding}">
+                                        <ContentPresenter/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="ItemBd" Property="Background" Value="{DynamicResource NavHoverBrush}"/>
+                                        </Trigger>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="ItemBd" Property="Background" Value="{DynamicResource SubContainerBgBrush}"/>
+                                            <Setter Property="Foreground" Value="#F59E0B"/>
+                                            <Setter Property="FontWeight" Value="Bold"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ScrollViewer Template with 8px Gap Before Thin 6px ScrollBar -->
+        <Style x:Key="CatalogScrollViewerStyle" TargetType="ScrollViewer">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollViewer">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <ScrollContentPresenter Grid.Column="0"
+                                                    CanContentScroll="{TemplateBinding CanContentScroll}"/>
+
+                            <ScrollBar x:Name="PART_VerticalScrollBar"
+                                       Grid.Column="1"
+                                       Margin="8,0,0,0"
+                                       Orientation="Vertical"
+                                       Value="{TemplateBinding VerticalOffset}"
+                                       Maximum="{TemplateBinding ScrollableHeight}"
+                                       ViewportSize="{TemplateBinding ViewportHeight}"
+                                       Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"/>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid x:Name="CatalogOverlay"
+          Visibility="Collapsed"
+          Background="#AA070B14"
+          MouseDown="CatalogOverlay_MouseDown">
+        <Border Background="{DynamicResource CardBgBrush}"
+                BorderBrush="{DynamicResource DividerBrush}"
+                BorderThickness="1.5"
+                CornerRadius="12"
+                Width="960"
+                Height="640"
+                Padding="24"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                MouseDown="CatalogCard_MouseDown">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- 1. COMPACT HEADER -->
+                <Grid Grid.Row="0" Margin="0,0,0,16">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="8" Height="8" Fill="#F59E0B" Margin="0,0,8,0"/>
+                            <TextBlock Text="TRAINING &amp; QUALIFICATION CATALOG"
+                                       FontSize="10.5"
+                                       FontWeight="Bold"
+                                       Foreground="#F59E0B"/>
+                        </StackPanel>
+                        <TextBlock Text="Course Rules &amp; Position Requirements"
+                                   FontSize="18"
+                                   FontWeight="Bold"
+                                   Foreground="{DynamicResource MainTextBrush}"
+                                   Margin="0,3,0,0"/>
+                    </StackPanel>
+
+                    <Button HorizontalAlignment="Right"
+                            VerticalAlignment="Top"
+                            Click="BtnClose_Click"
+                            Cursor="Hand"
+                            Focusable="False">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border Background="{DynamicResource SubContainerBgBrush}" Width="30" Height="30" CornerRadius="6">
+                                    <TextBlock Text="✕" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </Grid>
+
+                <!-- 2. SEARCH, POSITION DROPDOWN & TYPE FILTER -->
+                <Grid Grid.Row="1" Margin="0,0,0,16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="10"/>
+                        <ColumnDefinition Width="175"/>
+                        <ColumnDefinition Width="10"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Search Box -->
+                    <Border Grid.Column="0"
+                            Background="{DynamicResource SubContainerBgBrush}"
+                            BorderBrush="{DynamicResource DividerBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="10,0">
+                        <Grid>
+                            <TextBox x:Name="TxtSearch"
+                                     Height="34"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     Foreground="{DynamicResource MainTextBrush}"
+                                     CaretBrush="{DynamicResource MainTextBrush}"
+                                     VerticalContentAlignment="Center"
+                                     FontSize="12"
+                                     TextChanged="TxtSearch_TextChanged"/>
+                            <TextBlock x:Name="TxtSearchPlaceholder"
+                                       Text="Search code or course..."
+                                       FontSize="12"
+                                       Foreground="{DynamicResource SubTextBrush}"
+                                       VerticalAlignment="Center"
+                                       IsHitTestVisible="False"/>
+                        </Grid>
+                    </Border>
+
+                    <!-- Position Dropdown -->
+                    <ComboBox x:Name="CmbRoleFilter"
+                              Grid.Column="2"
+                              Style="{StaticResource DarkPositionComboStyle}"
+                              SelectionChanged="CmbRoleFilter_SelectionChanged"/>
+
+                    <!-- Category Toggle -->
+                    <Border Grid.Column="4" Background="{DynamicResource SubContainerBgBrush}" CornerRadius="8" Padding="3">
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="BtnFilterAll" Content="All" Style="{StaticResource CatalogFilterPillStyle}" Tag="Active" Click="BtnFilter_Click"/>
+                            <Button x:Name="BtnFilterInternal" Content="Internal" Style="{StaticResource CatalogFilterPillStyle}" Click="BtnFilter_Click"/>
+                            <Button x:Name="BtnFilterLicences" Content="CAAP" Style="{StaticResource CatalogFilterPillStyle}" Click="BtnFilter_Click"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- 3. TABLE COLUMN HEADERS (ALIGNED 1:1 WITH SCROLLBAR TRACK) -->
+                <Grid Grid.Row="2" Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="125"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="105"/>
+                        <ColumnDefinition Width="105"/>
+                        <ColumnDefinition Width="175"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock Grid.Column="0" Text="CODE" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}"/>
+                    <TextBlock Grid.Column="1" Text="CERTIFICATE / COURSE" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}"/>
+                    <TextBlock Grid.Column="2" Text="VALIDITY" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}"/>
+                    <TextBlock Grid.Column="3" Text="DURATION" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}"/>
+                    <TextBlock Grid.Column="4" Text="REQUIRED POSITIONS" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource SubTextBrush}" HorizontalAlignment="Right"/>
+
+                    <!-- Exact 14px spacer (6px scrollbar + 8px gap) visible only when scrollbar is active -->
+                    <Border Grid.Column="5"
+                            Width="14"
+                            Visibility="{Binding ComputedVerticalScrollBarVisibility, ElementName=CatalogScrollViewer}"/>
+                </Grid>
+
+                <Rectangle Grid.Row="2" Height="1" Fill="{DynamicResource DividerBrush}" VerticalAlignment="Bottom"/>
+
+                <!-- 4. CLEAN SINGLE-ROW COURSE LIST -->
+                <ScrollViewer x:Name="CatalogScrollViewer"
+                              Grid.Row="3"
+                              Style="{StaticResource CatalogScrollViewerStyle}"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl x:Name="CatalogItemsControl">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1" Padding="0,12">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="125"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="105"/>
+                                            <ColumnDefinition Width="105"/>
+                                            <ColumnDefinition Width="175"/>
+                                        </Grid.ColumnDefinitions>
+
+                                        <!-- Code Pill -->
+                                        <Border Grid.Column="0"
+                                                HorizontalAlignment="Left"
+                                                VerticalAlignment="Center"
+                                                Background="#2E2413"
+                                                Padding="8,4"
+                                                CornerRadius="5">
+                                            <TextBlock Text="{Binding Code}" FontSize="11" FontWeight="Bold" Foreground="#F59E0B"/>
+                                        </Border>
+
+                                        <!-- Course Name -->
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,14,0">
+                                            <TextBlock Text="{Binding Name}"
+                                                       FontSize="12.5"
+                                                       FontWeight="Bold"
+                                                       Foreground="{DynamicResource MainTextBrush}"
+                                                       TextWrapping="Wrap"
+                                                       LineHeight="18"/>
+                                            <TextBlock Text="{Binding SubnoteDisplay}"
+                                                       Visibility="{Binding SubnoteVisibility}"
+                                                       FontSize="10.5"
+                                                       Foreground="{DynamicResource SubTextBrush}"
+                                                       Margin="0,2,0,0"
+                                                       TextWrapping="Wrap"/>
+                                        </StackPanel>
+
+                                        <!-- Validity -->
+                                        <TextBlock Grid.Column="2"
+                                                   Text="{Binding ValidityDisplay}"
+                                                   FontSize="12"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="#34D399"
+                                                   VerticalAlignment="Center"/>
+
+                                        <!-- Duration -->
+                                        <TextBlock Grid.Column="3"
+                                                   Text="{Binding DurationDisplay}"
+                                                   FontSize="12"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{Binding DurationBrush}"
+                                                   VerticalAlignment="Center"/>
+
+                                        <!-- Required Positions -->
+                                        <Border Grid.Column="4"
+                                                HorizontalAlignment="Right"
+                                                VerticalAlignment="Center"
+                                                Background="{DynamicResource SubContainerBgBrush}"
+                                                Padding="9,4"
+                                                CornerRadius="5">
+                                            <TextBlock Text="{Binding RequiredRoles}"
+                                                       FontSize="11"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource MainTextBrush}"/>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+
+                <!-- 5. SINGLE FOOTER RULE NOTE -->
+                <Grid Grid.Row="4" Margin="0,14,0,0">
+                    <TextBlock x:Name="TxtCatalogCount"
+                               Text="Showing 0 courses"
+                               FontSize="11"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource SubTextBrush}"
+                               VerticalAlignment="Center"/>
+                    <TextBlock Text="Lapsing any required certificate suspends sign-off authorization until renewed."
+                               FontSize="11"
+                               Foreground="{DynamicResource SubTextBrush}"
+                               HorizontalAlignment="Right"
+                               VerticalAlignment="Center"/>
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

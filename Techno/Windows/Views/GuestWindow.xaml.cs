@@ -37,6 +37,7 @@ namespace Techno.Windows
         // Mechanic Feature Views
         private Schedule? _scheduleView;
         private Certificates? _certificatesView;
+        private RequestTraining? _requestTrainingView;
 
         static GuestWindow()
         {
@@ -163,7 +164,19 @@ namespace Techno.Windows
             HighlightActiveNavButton(BtnRequestTraining, TxtNavTraining);
             UserSettingsOverlay.Visibility = Visibility.Collapsed;
             UserSettingsHost.Content = null;
-            ContentHost.Content = null; // Next feature: Request Training
+
+            if (_requestTrainingView == null)
+            {
+                _requestTrainingView = _currentUser != null
+                    ? new RequestTraining(_currentUser)
+                    : new RequestTraining();
+            }
+            else
+            {
+                _ = _requestTrainingView.LoadRequestTrainingDataAsync();
+            }
+
+            ContentHost.Content = _requestTrainingView;
         }
 
         #endregion
@@ -388,6 +401,10 @@ namespace Techno.Windows
             else if (ContentHost.Content == _certificatesView && _certificatesView != null)
             {
                 _ = _certificatesView.LoadCertificatesDataAsync();
+            }
+            else if (ContentHost.Content == _requestTrainingView && _requestTrainingView != null)
+            {
+                _ = _requestTrainingView.LoadRequestTrainingDataAsync();
             }
 
             var spinAnimation = new DoubleAnimation

@@ -126,6 +126,13 @@ namespace Techno.Windows
             // Activate target tab
             activeButton.Tag = "Active";
             activeText.Foreground = activeTextFg;
+
+            // Update sidebar refresh label & tooltip based on active window
+            bool isRosterView = activeButton == BtnRosterPlanning;
+            TxtRefresh.Text = isRosterView ? "Reset" : "Refresh";
+            BtnRefresh.ToolTip = isRosterView
+                ? "Reset or revert roster changes for the selected week"
+                : "Refresh current view data";
         }
 
         #endregion
@@ -135,8 +142,19 @@ namespace Techno.Windows
             HighlightActiveNavButton(BtnRosterPlanning, TxtNavRoster);
             UserSettingsOverlay.Visibility = Visibility.Collapsed;
             UserSettingsHost.Content = null;
-            _rosterPlanningView ??= new RosterPlanning();
+
+            if (_rosterPlanningView == null)
+            {
+                _rosterPlanningView = new RosterPlanning();
+                _rosterPlanningView.RequestNavigateToForecast += RosterPlanningView_RequestNavigateToForecast;
+            }
+
             ContentHost.Content = _rosterPlanningView;
+        }
+
+        private void RosterPlanningView_RequestNavigateToForecast(object? sender, EventArgs e)
+        {
+            BtnForecastTraining_Click(this, new RoutedEventArgs());
         }
 
         private void BtnForecastTraining_Click(object sender, RoutedEventArgs e)
@@ -144,7 +162,16 @@ namespace Techno.Windows
             HighlightActiveNavButton(BtnForecastTraining, TxtNavForecast);
             UserSettingsOverlay.Visibility = Visibility.Collapsed;
             UserSettingsHost.Content = null;
-            _forecastTrainingView ??= new ForecastTraining();
+
+            if (_forecastTrainingView == null)
+            {
+                _forecastTrainingView = new ForecastTraining();
+            }
+            else
+            {
+                _ = _forecastTrainingView.RefreshDashboardDataAsync();
+            }
+
             ContentHost.Content = _forecastTrainingView;
         }
 
@@ -171,7 +198,16 @@ namespace Techno.Windows
             HighlightActiveNavButton(BtnPersonnel, TxtNavPersonnel);
             UserSettingsOverlay.Visibility = Visibility.Collapsed;
             UserSettingsHost.Content = null;
-            _personnelView ??= new Personnel();
+
+            if (_personnelView == null)
+            {
+                _personnelView = new Personnel();
+            }
+            else
+            {
+                _ = _personnelView.LoadPersonnelAsync();
+            }
+
             ContentHost.Content = _personnelView;
         }
 
@@ -411,7 +447,11 @@ namespace Techno.Windows
 
             _isRefreshing = true;
 
-            if (ContentHost.Content == _personnelView && _personnelView != null)
+            if (ContentHost.Content == _rosterPlanningView && _rosterPlanningView != null)
+            {
+                _rosterPlanningView.OpenResetModal();
+            }
+            else if (ContentHost.Content == _personnelView && _personnelView != null)
             {
                 _ = _personnelView.LoadPersonnelAsync();
             }
